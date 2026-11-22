@@ -6,8 +6,9 @@ safety shield that prevents congestion collapse.**
 
 ![Live comparison: vehicle-actuated control (left) vs GridFlow-RL (right), identical traffic, a crash blocking a central road](docs/demo_incident.gif)
 
-*Same cars, same routes, same crash. Left: classical vehicle-actuated control. Right: GridFlow-RL.
-Red cars are stopped, blue are moving; the bars at each junction are the signals.*
+*Same cars, same routes, same crash (marked ⚠). Left: classical vehicle-actuated control. Right:
+GridFlow-RL. Red cars are stopped, blue are moving; the bars at each junction are the signals; the
+chart shows how many cars are waiting on each side over the hour.*
 
 ---
 
@@ -93,13 +94,15 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 ```powershell
 uv sync                                                   # install
 uv run python -m pytest                                   # 7 simulator tests
-uv run python demo.py                                     # live side-by-side demo (3x3, surge)
+uv run python demo.py                                     # live side-by-side demo (3x3, crash scenario)
 uv run python demo.py --grid 4 --scenario incident        # zero-shot on a 4x4 grid
 uv run python demo.py --left max_pressure --scenario surge
 ```
 
-Demo keys: `SPACE` pause, `↑/↓` speed, `ESC` quit. Scenarios: `light`, `uniform`,
-`arterial`, `rush_hour`, `surge`, `incident`.
+The demo starts just before the scenario's key event at 5× real time with smooth motion; a
+timeline shows when the event happens and a live chart shows the gap between the two
+controllers. Keys: `SPACE` pause, `↑/↓` speed, `R` restart, `ESC` quit. Scenarios: `light`,
+`uniform`, `arterial`, `rush_hour`, `surge`, `incident`.
 
 Reproduce everything (≈ 25 min on a 24-thread laptop CPU, no GPU):
 

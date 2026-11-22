@@ -43,6 +43,9 @@ class Scenario:
     def describe(self) -> str:
         return self.name
 
+    # Timed events for display only (demo timeline): list of (start s, end s, short label).
+    events: tuple = ()
+
 
 class Uniform(Scenario):
     """Same arrival rate at every entry."""
@@ -84,6 +87,7 @@ class RushHour(Scenario):
         super().__init__(**kw)
         self.low, self.peak, self.horizon = low, peak, horizon
         self.name = "rush_hour"
+        self.events = ((int(0.3 * horizon), int(0.6 * horizon), "Rush-hour peak"),)
 
     def bind(self, net):
         super().bind(net)
@@ -116,6 +120,7 @@ class Incident(Scenario):
         super().__init__(turn_probs=base.turn_probs)
         self.base, self.t_start, self.t_end, self.k = base, t_start, t_end, k
         self.name = "incident"
+        self.events = ((t_start, t_end, "Crash: one central road down to 1/3 capacity"),)
 
     def bind(self, net):
         super().bind(net)
@@ -147,6 +152,7 @@ class Surge(Scenario):
         self.base_rate, self.surge_rate = base_rate, surge_rate
         self.t_start, self.t_end = t_start, t_end
         self.name = "surge"
+        self.events = ((t_start, t_end, "Surge: traffic floods in from the west"),)
 
     def rates(self, t):
         r = np.full(len(self.meta), self.base_rate)
