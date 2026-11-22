@@ -22,6 +22,18 @@ if "--gif" in sys.argv:
     os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
+if sys.platform == "win32":
+    # Without this, Windows display scaling (e.g. 125 %) makes the program see a smaller
+    # screen, pick a tiny layout, and then stretches the window so everything is blurry.
+    try:
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
 import pygame
 
 from gridflow import scenarios as S
@@ -37,6 +49,7 @@ RIGHT_C = (104, 176, 255)  # right controller's colour in the chart
 SPEEDS = [1, 2, 3, 5, 8, 12, 20, 30, 60]   # simulated seconds per real second
 START = {"incident": 780, "surge": 1080, "rush_hour": 600}  # begin a bit before the key event
 TOP_H, BOTTOM_H, GAP, PAD = 92, 206, 16, 12
+MARGIN_CELLS = 8  # how much of each entry road is shown beyond the outer junctions
 
 
 def build(name, model_path):
@@ -54,7 +67,7 @@ def pick_scale(rows, cols, max_w, max_h):
     """Largest (cell px, lane px) so both panels and the panels around them fit the screen."""
     for c in range(12, 2, -1):
         lane = c + 1 + (c >= 7)
-        box, seg, margin = 6 * lane, 25 * c, 12 * c
+        box, seg, margin = 6 * lane, 25 * c, MARGIN_CELLS * c
         w = 2 * margin + cols * box + (cols - 1) * seg
         h = 2 * margin + rows * box + (rows - 1) * seg
         if 2 * w + GAP + 2 * PAD <= max_w and h + TOP_H + BOTTOM_H + 30 <= max_h:
@@ -80,15 +93,20 @@ def main():
     ap.add_argument("--seconds", type=int, default=3600)
     ap.add_argument("--gif_every", type=int, default=3)
     ap.add_argument("--fps", type=int, default=60)
+    ap.add_argument("--fit", default=None, help="lay out for this screen size, e.g. 1918x1198 (default: this screen)")
+    ap.add_argument("--snapshot", default=None, help="save the last frame as a PNG (with --gif) for previews")
     args = ap.parse_args()
     start = args.start if args.start is not None else START.get(args.scenario, 300)
 
     pygame.init()
-    if args.gif:
+    if args.fit:
+        fw, fh = (int(v) for v in args.fit.lower().split("x"))
+        max_w, max_h = fw - 40, fh - 120
+    elif args.gif:
         max_w, max_h = 1400, 1000
     else:
         info = pygame.display.Info()
-        max_w, max_h = info.current_w - 40, info.current_h - 90
+        max_w, max_h = info.current_w - 40, info.current_h - 120  # leave room for taskbar + title bar
     cell, lane = pick_scale(args.grid, args.grid, max_w, max_h)
 
     f_title = pygame.font.SysFont("segoeui", 20, bold=True)
@@ -103,7 +121,7 @@ def main():
             ctrl, title, short = build(name, args.model)
             ctrl.reset(net)
             out.append({"net": net, "ctrl": ctrl, "title": title, "short": short,
-                        "rnd": Renderer(net, cell, lane), "hist": [], "prev": None})
+                        "rnd": Renderer(net, cell, lane, MARGIN_CELLS), "hist": [], "prev": None})
         return out
 
     def advance(sides):
@@ -229,10 +247,34 @@ def main():
         text(screen, f_small, "SPACE pause  ·  ↑/↓ speed  ·  R restart  ·  ESC quit", MUTED, W - PAD, ly - 2,
              "topright")
 
+    def draw_final():
+        """Overlay shown when the hour is over: the result, held on screen."""
+        waits = [s["net"].metrics()["wait_per_vehicle_s"] for s in sides]
+        ov = pygame.Surface((W, H), pygame.SRCALPHA)
+        ov.fill((10, 11, 14, 170))
+        screen.blit(ov, (0, 0))
+        bw, bh = 640, 230
+        bx, by = (W - bw) // 2, TOP_H + 26 + (rh - bh) // 2
+        pygame.draw.rect(screen, CARD, (bx, by, bw, bh), border_radius=12)
+        pygame.draw.rect(screen, LINE, (bx, by, bw, bh), 1, border_radius=12)
+        text(screen, f_title, "One simulated hour complete", TEXT, W // 2, by + 18, "midtop")
+        for k in (0, 1):
+            cx = bx + bw // 4 + k * bw // 2
+            text(screen, f_med, sides[k]["short"], LEFT_C if k == 0 else RIGHT_C, cx, by + 62, "midtop")
+            text(screen, f_big, f"{waits[k]:.1f} s", TEXT, cx, by + 86, "midtop")
+            text(screen, f_small, "average wait per car", MUTED, cx, by + 128, "midtop")
+        if waits[0] > 0:
+            d = (waits[0] - waits[1]) / waits[0]
+            text(screen, f_med, f"{sides[1]['short']}: {abs(d) * 100:.0f}% {'less' if d >= 0 else 'more'} "
+                 f"waiting per car", GREEN if d >= 0 else RED, W // 2, by + 160, "midtop")
+        text(screen, f_small, "R  replay      ESC  quit", MUTED, W // 2, by + 196, "midtop")
+
     frames, paused, running = [], False, True
     speed_i = SPEEDS.index(args.speed)
     acc, alpha = 0.0, 1.0
-    while running and sides[0]["net"].t < min(horizon, start + args.seconds):
+    end_t = min(horizon, start + args.seconds)
+    while running and (not args.gif or sides[0]["net"].t < end_t or (args.snapshot and not frames)):
+        finished = sides[0]["net"].t >= end_t
         if not args.gif:
             for e in pygame.event.get():
                 if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE):
@@ -247,11 +289,12 @@ def main():
                     sides, acc = restart(), 0.0
         if args.gif:
             for _ in range(args.gif_every):
-                advance(sides)
+                if sides[0]["net"].t < end_t:
+                    advance(sides)
             alpha = 1.0
-        elif not paused:
+        elif not paused and not finished:
             acc += SPEEDS[speed_i] / args.fps
-            while acc >= 1.0:
+            while acc >= 1.0 and sides[0]["net"].t < end_t:
                 advance(sides)
                 acc -= 1.0
             alpha = acc if SPEEDS[speed_i] <= 12 else 1.0
@@ -259,13 +302,20 @@ def main():
         draw_top(sides[0]["net"].t, SPEEDS[speed_i], paused)
         draw_panels()
         draw_bottom()
-        if args.gif:
+        if finished and (not args.gif or args.snapshot):
+            draw_final()
+        if args.snapshot:
+            if finished:
+                frames.append(True)  # one frame of the final state is all a snapshot needs
+        elif args.gif:
             frames.append(pygame.image.tostring(screen, "RGB"))
         else:
             pygame.display.flip()
             clock.tick(args.fps)
 
-    if args.gif:
+    if args.snapshot:
+        pygame.image.save(screen, args.snapshot)
+    if args.gif and not args.snapshot:
         from PIL import Image
         imgs = [Image.frombytes("RGB", (W, H), f).quantize(colors=96) for f in frames]
         os.makedirs(os.path.dirname(args.gif) or ".", exist_ok=True)

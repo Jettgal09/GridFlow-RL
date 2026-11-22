@@ -149,6 +149,7 @@ class Renderer:
         surf.set_clip(pygame.Rect(ox, oy, self.width, self.height))
         surf.blit(self._bg, (ox, oy))
         car_len, car_w = max(4, self.c - 1), max(3, self.w - 3)
+        outline = car_w >= 5  # on small cars a dark outline swallows the colour
         pulse = 0.5 + 0.5 * math.sin(pygame.time.get_ticks() / 180.0)
         for node in range(net.n_nodes):
             for h in range(4):
@@ -186,7 +187,8 @@ class Renderer:
                         rect = pygame.Rect(0, 0, lw, lh)
                         rect.center = (round(ox + x), round(oy + y))
                         pygame.draw.rect(surf, CAR_STOPPED if stopped else CAR_MOVING, rect, border_radius=2)
-                        pygame.draw.rect(surf, CAR_EDGE, rect, 1, border_radius=2)
+                        if outline:
+                            pygame.draw.rect(surf, CAR_EDGE, rect, 1, border_radius=2)
         for s, (node, h) in enumerate(net.sources):
             n = len(net.entry_q[s])
             if n:
