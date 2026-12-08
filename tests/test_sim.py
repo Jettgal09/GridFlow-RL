@@ -93,3 +93,34 @@ def test_features_shape_and_blocked_flag():
     assert f[0, 12 + E] > 0          # junction 0 sees a blocked eastbound lane
     assert f[0, 16 + E] > 0          # and sees the full road downstream
     assert all_features(net, downstream=False)[0, 16:20].sum() == 0
+
+
+def test_crossing_a_junction_takes_time():
+    """A car moves through the junction one cell per second, like on the road (no jump)."""
+    net = Network(1, 2, Const(0.0))
+    net.reset(0)
+    src = net.approach[0][E][STRAIGHT]
+    vid = net._new_vehicle(); net.v_turns[vid] = [STRAIGHT] * 16
+    src.pos.append(src.length - 1); src.vid.append(vid)
+    net.set_phase(0, 1)
+    for _ in range(net.transition + 1):
+        net.step()                       # wait out the switch, then cross the stop line
+    tgt = net.approach[1][E][STRAIGHT]
+    assert tgt.vid == [vid] and tgt.pos == [0] and net.v_from[vid] == src.id
+    for k in range(1, net.K + 1):
+        net.step()
+        assert tgt.pos == [k]            # one cell per second through the junction and onto the road
+
+
+def test_leaving_cars_drive_off_before_finishing():
+    net = Network(1, 1, Const(0.0))
+    net.reset(0)
+    src = net.approach[0][N][STRAIGHT]
+    vid = net._new_vehicle(); net.v_turns[vid] = [STRAIGHT] * 16
+    src.pos.append(src.length - 1); src.vid.append(vid)
+    net.step()                           # N-S is green from the start
+    ex = net.exit_of[src.id]
+    assert ex.vid == [vid] and net.completed == 0
+    for _ in range(ex.length):
+        net.step()
+    assert net.completed == 1 and not ex.vid

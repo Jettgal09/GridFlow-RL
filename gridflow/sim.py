@@ -21,8 +21,15 @@ UNITS
 GEOMETRY
   Junctions ("nodes") sit on a rows x cols grid. A car heading N arrives from
   the south. Roads between neighbouring junctions are internal; roads on the
-  boundary are fed by an entry queue. A car leaving the grid is finished the
-  moment it crosses the boundary junction.
+  boundary are fed by an entry queue.
+
+  Crossing a junction takes time: a junction is `junction_cells` cells across
+  (default 4, about 30 m). Each lane therefore has `junction_cells` cells at its
+  start that lie INSIDE the junction it comes out of, followed by the road
+  itself (`lane_len` cells). A car crossing the stop line enters the first of
+  those cells and drives through the junction at the normal speed. A car
+  leaving the grid drives through the last junction and a short exit lane,
+  then is finished.
 
 SIGNALS
   Two phases: 0 = North-South green, 1 = East-West green. Changing phase costs a
@@ -72,9 +79,9 @@ class Lane:
     """One lane of one approach, stored as a front-first list of cars."""
 
     __slots__ = ("id", "length", "node", "heading", "turn", "pos", "vid",
-                 "departed", "n_stopped", "incident_k")
+                 "departed", "n_stopped", "incident_k", "kind")
 
-    def __init__(self, lid, length, node, heading, turn):
+    def __init__(self, lid, length, node, heading, turn, kind="approach"):
         self.id = lid
         self.length = length
         self.node = node        # junction at the downstream end
@@ -85,14 +92,17 @@ class Lane:
         self.departed = False   # did the front car cross the junction this step?
         self.n_stopped = 0      # cars that did not move this step
         self.incident_k = 0     # >0 while an incident is active: front car may cross only every k-th second
+        self.kind = kind        # "approach" (ends at a junction) or "exit" (leaves the grid)
 
 
 class Network:
     def __init__(self, rows: int, cols: int, scenario, seed: int = 0,
-                 lane_len: int = 25, transition: int = 3):
+                 lane_len: int = 25, transition: int = 3, junction_cells: int = 4, exit_cells: int = 3):
         self.rows, self.cols = rows, cols
         self.n_nodes = rows * cols
-        self.L = lane_len
+        self.L = lane_len                    # cells of road between two junctions
+        self.K = junction_cells              # cells needed to cross a junction
+        self.lane_cells = lane_len + junction_cells  # total cells of an approach lane
         self.transition = transition
         self.scenario = scenario
 
@@ -122,11 +132,22 @@ class Network:
                     self.sources.append((node, h))
         self.source_meta = [(h, *divmod(node, cols)) for node, h in self.sources]
 
+        # Exit lanes: one for every movement that leaves the grid (junction cells + a short stretch)
+        self.exit_of = {}
+        for node in range(self.n_nodes):
+            for h in range(4):
+                for ln in self.approach[node][h]:
+                    h2 = turn_heading(h, ln.turn)
+                    if self.downstream[node][h2] is None:
+                        ex = Lane(len(self.lanes), junction_cells + exit_cells, node, h2, STRAIGHT, kind="exit")
+                        self.lanes.append(ex)
+                        self.exit_of[ln.id] = ex
+
         self.scenario.bind(self)
         self.reset(seed)
 
     def _add_lane(self, node, h, t):
-        ln = Lane(len(self.lanes), self.L, node, h, t)
+        ln = Lane(len(self.lanes), self.lane_cells, node, h, t)
         self.lanes.append(ln)
         return ln
 
@@ -158,6 +179,7 @@ class Network:
         self.v_turns = []
         self.v_tidx = []
         self.v_next = []
+        self.v_from = []   # lane a vehicle came from at its last junction (-1 = entered from outside)
         cum = np.cumsum(self.scenario.turn_probs)
         self._turn_cum = cum / cum[-1]
 
@@ -192,6 +214,7 @@ class Network:
         self.v_turns.append(np.searchsorted(self._turn_cum, u, side="right").tolist())
         self.v_tidx.append(0)
         self.v_next.append(STRAIGHT)
+        self.v_from.append(-1)
         self.spawned += 1
         return vid
 
@@ -203,11 +226,13 @@ class Network:
         """The lane a vehicle must join when it arrives at `node` heading `h`."""
         return self.approach[node][h][self._peek_turn(vid)]
 
-    def _enter(self, ln: Lane, vid: int):
+    def _enter(self, ln: Lane, vid: int, origin: int = -1):
         ln.pos.append(0)
         ln.vid.append(vid)
-        self.v_next[vid] = ln.turn
-        self.v_tidx[vid] += 1
+        self.v_from[vid] = origin
+        if ln.kind == "approach":
+            self.v_next[vid] = ln.turn
+            self.v_tidx[vid] += 1
 
     def _finish(self, vid: int):
         self.completed += 1
@@ -233,10 +258,14 @@ class Network:
         reserved = [False] * len(lanes)
         transfers = []
 
-        # A. junction crossings (front car of each lane)
+        # A. front cars: cross the stop line into the junction, or finish at the end of an exit lane
         for ln in lanes:
             ln.departed = False
             if not ln.pos or ln.pos[0] != ln.length - 1:
+                continue
+            if ln.kind == "exit":
+                vid = ln.vid.pop(0); ln.pos.pop(0); ln.departed = True
+                self._finish(vid)
                 continue
             node, h = ln.node, ln.heading
             if self.trans[node] or self.phase[node] != (h & 1):
@@ -246,15 +275,11 @@ class Network:
             vid = ln.vid[0]
             h2 = turn_heading(h, ln.turn)
             d = self.downstream[node][h2]
-            if d is None:  # leaves the grid
-                ln.pos.pop(0); ln.vid.pop(0); ln.departed = True
-                self._finish(vid)
-                continue
-            tgt = self._target_lane(d, h2, vid)
+            tgt = self.exit_of[ln.id] if d is None else self._target_lane(d, h2, vid)
             if tail_free[tgt.id] and not reserved[tgt.id]:
                 reserved[tgt.id] = True
                 ln.pos.pop(0); ln.vid.pop(0); ln.departed = True
-                transfers.append((tgt, vid))
+                transfers.append((tgt, vid, ln.id))
 
         # B. move cars forward inside each lane (snapshot rule)
         v_wait = self.v_wait
@@ -280,8 +305,8 @@ class Network:
             stopped_total += stopped
 
         # C. crossing cars land in their next lane; entry queues feed the boundary
-        for tgt, vid in transfers:
-            self._enter(tgt, vid)
+        for tgt, vid, origin in transfers:
+            self._enter(tgt, vid, origin)
         backlog = 0
         for s, (node, h) in enumerate(self.sources):
             q = self.entry_q[s]
@@ -330,7 +355,7 @@ class Network:
         d = self.downstream[node][h]
         if d is None:
             return 0.0
-        return sum(len(ln.pos) for ln in self.approach[d][h]) / (3 * self.L)
+        return sum(len(ln.pos) for ln in self.approach[d][h]) / (3 * self.lane_cells)
 
     def total_backlog(self) -> int:
         return sum(len(q) for q in self.entry_q)

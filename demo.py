@@ -45,7 +45,7 @@ GREY = (95, 95, 95)
 RED_TEXT = (190, 30, 30)
 SPEEDS = [1, 2, 3, 5, 8, 12, 20, 30, 60]   # simulated seconds per real second
 START = {"incident": 780, "surge": 1080, "rush_hour": 600}  # begin a bit before the main event
-TOP_H, BOTTOM_H, GAP, PAD = 64, 86, 20, 14
+TOP_H, BOTTOM_H, GAP, PAD = 84, 86, 20, 14
 MARGIN_CELLS = 8  # how much of each entry road is shown beyond the outer junctions
 
 
@@ -62,8 +62,8 @@ def build(name, model_path):
 
 def pick_scale(rows, cols, max_w, max_h):
     """Largest (cell px, lane px) so both views and the text around them fit the screen."""
-    for c in range(12, 2, -1):
-        lane = c + 1 + (c >= 7)
+    for c in range(14, 3, -1):
+        lane = max(4, round(0.8 * c))  # lanes ~0.8 of a cell wide keeps junction crossings at road speed
         box, seg, margin = 6 * lane, 25 * c, MARGIN_CELLS * c
         w = 2 * margin + cols * box + (cols - 1) * seg
         h = 2 * margin + rows * box + (rows - 1) * seg
@@ -153,9 +153,12 @@ def main():
         text(f_text, f"{args.grid}x{args.grid} grid, scenario: {args.scenario.replace('_', ' ').replace('incident', 'accident')}, "
              f"same cars on both sides", GREY, PAD, 38)
         text(f_big, f"Time {fmt(t)}", INK, W - PAD, 12, "topright")
+        state = "paused" if paused else f"speed {speed}x"
+        text(f_text, f"{state}   |   Space: pause   Up/Down: speed   R: restart   Esc: quit", GREY,
+             W - PAD, 38, "topright")
         for a, b, label in events:
             if a <= t < b:
-                text(f_text, f"{label} ({fmt(a)} to {fmt(b)})", RED_TEXT, W - PAD, 38, "topright")
+                text(f_text, f"{label} ({fmt(a)} to {fmt(b)})", RED_TEXT, PAD, 60)
         for k, s in enumerate(sides):
             x = PAD + k * (rw + GAP)
             s["rnd"].draw(screen, x, TOP_H, s["prev"], alpha)
@@ -166,9 +169,6 @@ def main():
             text(f_text, f"Average wait per car: {m['wait_per_vehicle_s']:.1f} s", INK, x, y + 26)
             text(f_text, f"Cars waiting now: {net.stopped_now}    Trips finished: {m['completed']}", GREY,
                  x, y + 48)
-        state = "paused" if paused else f"speed {speed}x"
-        text(f_text, f"{state}   |   Space: pause   Up/Down: speed   R: restart   Esc: quit", GREY,
-             W - PAD, H - 26, "topright")
 
     def draw_final():
         waits = [s["net"].metrics()["wait_per_vehicle_s"] for s in sides]

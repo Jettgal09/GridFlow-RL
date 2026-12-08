@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import pygame
 
-from gridflow.sim import DC, DR, LEFT, RIGHT, STRAIGHT, Network, turn_heading
+from gridflow.sim import DC, DR, LEFT, RIGHT, STRAIGHT, Network
 
 GRASS = (96, 140, 84)
 ROAD = (88, 90, 96)
@@ -70,16 +70,58 @@ class Renderer:
         d = dist + self.box / 2
         return cx - dx * d + rx * lat, cy - dy * d + ry * lat
 
-    def lane_xy(self, ln, p: float):
-        """Centre of a car at (fractional) cell p of lane ln."""
-        dist = (ln.length - 1 - p + 0.5) * self.c
-        return self.point(ln.node, ln.heading, dist, (LANE_ORDER[ln.turn] + 0.5) * self.w)
+    def stop_xy(self, ln):
+        """Where an approach lane meets its junction (the stop line), in the lane's centre."""
+        return self.point(ln.node, ln.heading, 0, (LANE_ORDER[ln.turn] + 0.5) * self.w)
+
+    def junction_end_xy(self, ln):
+        """Where a lane's junction cells end: the far side of the junction the car is crossing."""
+        if ln.kind == "exit":
+            return self.exit_xy(ln, 0)
+        return self.point(ln.node, ln.heading, self.seg, (LANE_ORDER[ln.turn] + 0.5) * self.w)
+
+    def car_xy(self, ln, pd: float, origin: int):
+        """
+        Centre and heading-axis of a car at fractional cell `pd` of lane `ln`.
+        Cells 0..K-1 of a lane lie inside the junction it comes out of: there the car
+        follows a curve from the stop line it crossed (`origin` lane) to the start of
+        this road, an arc for a turn and a straight line otherwise.
+        Returns (x, y, horizontal) or None when the point is off the map.
+        """
+        K = self.net.K
+        if pd >= K - 0.5:
+            if ln.kind == "exit":
+                x, y = self.exit_xy(ln, (pd - K + 0.5) * self.c)
+            else:
+                x, y = self.point(ln.node, ln.heading, (ln.length - 1 - pd + 0.5) * self.c,
+                                  (LANE_ORDER[ln.turn] + 0.5) * self.w)
+            return x, y, bool(DC[ln.heading])
+        if origin < 0:
+            return None  # still on the stretch outside the map
+        o = self.net.lanes[origin]
+        p0, p2 = self.stop_xy(o), self.junction_end_xy(ln)
+        if pd < -0.5:  # last half-cell before the stop line
+            q = self.point(o.node, o.heading, 0.5 * self.c, (LANE_ORDER[o.turn] + 0.5) * self.w)
+            f = (pd + 1) / 0.5
+            return q[0] + (p0[0] - q[0]) * f, q[1] + (p0[1] - q[1]) * f, bool(DC[o.heading])
+        if (o.heading & 1) == (ln.heading & 1):      # straight through: a straight line
+            c = ((p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2)
+        elif DC[o.heading]:                          # came in horizontally, leaves vertically
+            c = (p2[0], p0[1])
+        else:                                        # came in vertically, leaves horizontally
+            c = (p0[0], p2[1])
+        t = min(1.0, max(0.0, (pd + 0.5) / K))
+        u = 1 - t
+        x = u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0]
+        y = u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1]
+        tx = u * (c[0] - p0[0]) + t * (p2[0] - c[0])
+        ty = u * (c[1] - p0[1]) + t * (p2[1] - c[1])
+        return x, y, abs(tx) >= abs(ty)
 
     def exit_xy(self, ln, ahead: float):
         """A point `ahead` px past the far side of the junction, for a car leaving the map."""
-        h2 = turn_heading(ln.heading, ln.turn)
         cx, cy = self.centre(ln.node)
-        dx, dy = DC[h2], DR[h2]
+        dx, dy = DC[ln.heading], DR[ln.heading]
         lat = 1.5 * self.w
         d = self.box / 2 + ahead
         return cx + dx * d - dy * lat, cy + dy * d + dx * lat
@@ -146,11 +188,11 @@ class Renderer:
 
     # ------------------------------------------------------------ drawing
     def _car(self, surf, ox, oy, x, y, horizontal, vid):
-        car_len, car_w = max(4, self.c - 1), max(3, self.w - 3)
+        car_len, car_w = max(5, round(0.9 * self.c)), max(3, round(0.6 * self.w))
         lw, lh = (car_len, car_w) if horizontal else (car_w, car_len)
         rect = pygame.Rect(0, 0, lw, lh)
         rect.center = (round(ox + x), round(oy + y))
-        pygame.draw.rect(surf, CAR_COLOURS[vid % len(CAR_COLOURS)], rect, border_radius=2)
+        pygame.draw.rect(surf, CAR_COLOURS[vid % len(CAR_COLOURS)], rect, border_radius=1)
         if car_w >= 5:
             pygame.draw.rect(surf, CAR_EDGE, rect, 1, border_radius=2)
 
@@ -162,8 +204,7 @@ class Renderer:
         prev_clip = surf.get_clip()
         surf.set_clip(pygame.Rect(ox, oy, self.width, self.height))
         surf.blit(self._bg, (ox, oy))
-        lanes = net.lanes
-        seen = set()
+        v_from = net.v_from
         for node in range(net.n_nodes):
             for h in range(4):
                 green = net.is_green(node, h)
@@ -174,40 +215,24 @@ class Renderer:
                 a = self.point(node, h, -2, 1)
                 b = self.point(node, h, -2, 3 * self.w - 1)
                 pygame.draw.line(surf, col, (ox + a[0], oy + a[1]), (ox + b[0], oy + b[1]), 3)
-                vis = self.approach_len(node, h) + self.c
-                for ln in net.approach[node][h]:
-                    last = ln.length - 1
-                    for idx, p in enumerate(ln.pos):
-                        v = ln.vid[idx]
-                        seen.add(v)
-                        was = prev.get(v) if prev is not None else None
-                        if was is not None and was[0] != ln.id:
-                            # crossed a junction this second: glide from the old stop line into the new lane
-                            x0, y0 = self.lane_xy(lanes[was[0]], was[1])
-                            x1, y1 = self.lane_xy(ln, p)
-                            x, y = x0 + (x1 - x0) * alpha, y0 + (y1 - y0) * alpha
-                            horiz = bool(DC[ln.heading] if alpha >= 0.5 else DC[lanes[was[0]].heading])
-                            self._car(surf, ox, oy, x, y, horiz, v)
-                            continue
-                        pd = p - 1 + alpha if was == (ln.id, p - 1) else p
-                        if (last - pd + 0.5) * self.c > vis:
-                            break  # beyond the visible part of an entry road
-                        x, y = self.lane_xy(ln, pd)
-                        self._car(surf, ox, oy, x, y, bool(DC[h]), v)
                 if any(ln.incident_k for ln in net.approach[node][h]):
                     self._accident(surf, ox, oy, node, h)
-        # cars that left the map this second: let them drive off instead of vanishing
-        if prev is not None and alpha < 1.0:
-            for v, (lid, p) in prev.items():
-                if v in seen:
-                    continue
-                ln = lanes[lid]
-                if p != ln.length - 1 or net.downstream[ln.node][turn_heading(ln.heading, ln.turn)] is not None:
-                    continue
-                x0, y0 = self.lane_xy(ln, p)
-                x1, y1 = self.exit_xy(ln, 3 * self.c)
-                h2 = turn_heading(ln.heading, ln.turn)
-                self._car(surf, ox, oy, x0 + (x1 - x0) * alpha, y0 + (y1 - y0) * alpha, bool(DC[h2]), v)
+        vis_far = self.margin + self.c
+        for ln in net.lanes:
+            for idx, p in enumerate(ln.pos):
+                v = ln.vid[idx]
+                was = prev.get(v) if prev is not None else None
+                if was is not None and was[0] != ln.id:
+                    pd = p - 1 + alpha          # just crossed a stop line this second
+                elif was == (ln.id, p - 1):
+                    pd = p - 1 + alpha          # moved one cell this second
+                else:
+                    pd = p
+                if ln.kind == "approach" and net.upstream[ln.node][ln.heading] is None                         and (ln.length - 1 - pd + 0.5) * self.c > vis_far:
+                    continue                    # still beyond the visible part of an entry road
+                xy = self.car_xy(ln, pd, v_from[v])
+                if xy is not None:
+                    self._car(surf, ox, oy, xy[0], xy[1], xy[2], v)
         for s, (node, h) in enumerate(net.sources):
             n = len(net.entry_q[s])
             if n:

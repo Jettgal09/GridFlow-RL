@@ -55,7 +55,7 @@ def node_features(net: Network, i: int, downstream: bool = True) -> list:
       [22]    time in current green / 60 s
       [23]    1 while switching (yellow / all-red)
     """
-    cap = 3.0 * net.L
+    cap = 3.0 * net.lane_cells
     f = [0.0] * OBS_DIM
     for h in range(4):
         n, q = net.approach_counts(i, h)
@@ -131,7 +131,7 @@ def phase_pressure(net: Network, i: int) -> list:
     Entry-queue cars count toward the boundary lanes they will join, and a
     road leaving the grid has density 0. Phase pressure = sum over its lanes.
     """
-    L = net.L
+    L = net.lane_cells
     p = [0.0, 0.0]
     for h in range(4):
         s = net.source_of.get((i, h))
