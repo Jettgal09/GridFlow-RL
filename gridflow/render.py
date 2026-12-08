@@ -8,7 +8,9 @@ What you see
     lane lines and turn arrows.
   - Each approach has 3 lanes (from the centre line outward): left-turn,
     straight, right-turn. Traffic drives on the right.
-  - Cars in ordinary colours. A queue is simply cars bunched up behind a red light.
+  - Cars coloured by the direction they entered the city: northbound pink,
+    eastbound orange, southbound blue, westbound green. A queue is simply cars
+    bunched up behind a red light. Cars are not drawn while inside a junction.
   - The bar across each approach at the junction is its signal: green, yellow
     (switching) or red.
   - An "ACCIDENT" sign and cones mark a road that an incident has partly blocked.
@@ -16,8 +18,7 @@ What you see
 
 Smooth motion: the simulation moves cars a whole cell per second. Given the
 positions from before the last step (`snapshot()`) and how far we are into the
-next second (`alpha`), cars are drawn part-way along — including across the
-junction and off the edge of the map — instead of jumping.
+next second (`alpha`), cars are drawn part-way along instead of jumping.
 """
 
 from __future__ import annotations
@@ -36,8 +37,10 @@ RED = (220, 40, 40)
 AMBER = (245, 190, 40)
 CAR_EDGE = (30, 30, 34)
 TEXT = (20, 20, 20)
-CAR_COLOURS = [(236, 236, 236), (172, 176, 184), (46, 48, 54), (196, 44, 44),
-               (44, 86, 176), (38, 112, 74), (232, 192, 52), (120, 70, 40)]
+# Cars are coloured by the direction they were travelling when they entered the city,
+# so you can follow where each one goes: northbound, eastbound, southbound, westbound.
+DIR_COLOURS = {0: (236, 96, 170), 1: (245, 150, 40), 2: (60, 120, 230), 3: (40, 170, 90)}
+DIR_NAMES = {0: "northbound", 1: "eastbound", 2: "southbound", 3: "westbound"}
 
 LANE_ORDER = {LEFT: 0, STRAIGHT: 1, RIGHT: 2}  # from centre line outward (right-hand traffic)
 
@@ -70,23 +73,12 @@ class Renderer:
         d = dist + self.box / 2
         return cx - dx * d + rx * lat, cy - dy * d + ry * lat
 
-    def stop_xy(self, ln):
-        """Where an approach lane meets its junction (the stop line), in the lane's centre."""
-        return self.point(ln.node, ln.heading, 0, (LANE_ORDER[ln.turn] + 0.5) * self.w)
-
-    def junction_end_xy(self, ln):
-        """Where a lane's junction cells end: the far side of the junction the car is crossing."""
-        if ln.kind == "exit":
-            return self.exit_xy(ln, 0)
-        return self.point(ln.node, ln.heading, self.seg, (LANE_ORDER[ln.turn] + 0.5) * self.w)
-
     def car_xy(self, ln, pd: float, origin: int):
         """
-        Centre and heading-axis of a car at fractional cell `pd` of lane `ln`.
-        Cells 0..K-1 of a lane lie inside the junction it comes out of: there the car
-        follows a curve from the stop line it crossed (`origin` lane) to the start of
-        this road, an arc for a turn and a straight line otherwise.
-        Returns (x, y, horizontal) or None when the point is off the map.
+        Centre and heading-axis of a car at fractional cell `pd` of lane `ln`, or None
+        when it is not drawn. Cells 0..K-1 of a lane lie inside the junction the car is
+        crossing: the car is there (crossing takes K seconds at normal speed) but is not
+        drawn, so crossing streams never appear to drive through each other.
         """
         K = self.net.K
         if pd >= K - 0.5:
@@ -96,27 +88,11 @@ class Renderer:
                 x, y = self.point(ln.node, ln.heading, (ln.length - 1 - pd + 0.5) * self.c,
                                   (LANE_ORDER[ln.turn] + 0.5) * self.w)
             return x, y, bool(DC[ln.heading])
-        if origin < 0:
-            return None  # still on the stretch outside the map
-        o = self.net.lanes[origin]
-        p0, p2 = self.stop_xy(o), self.junction_end_xy(ln)
-        if pd < -0.5:  # last half-cell before the stop line
-            q = self.point(o.node, o.heading, 0.5 * self.c, (LANE_ORDER[o.turn] + 0.5) * self.w)
-            f = (pd + 1) / 0.5
-            return q[0] + (p0[0] - q[0]) * f, q[1] + (p0[1] - q[1]) * f, bool(DC[o.heading])
-        if (o.heading & 1) == (ln.heading & 1):      # straight through: a straight line
-            c = ((p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2)
-        elif DC[o.heading]:                          # came in horizontally, leaves vertically
-            c = (p2[0], p0[1])
-        else:                                        # came in vertically, leaves horizontally
-            c = (p0[0], p2[1])
-        t = min(1.0, max(0.0, (pd + 0.5) / K))
-        u = 1 - t
-        x = u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0]
-        y = u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1]
-        tx = u * (c[0] - p0[0]) + t * (p2[0] - c[0])
-        ty = u * (c[1] - p0[1]) + t * (p2[1] - c[1])
-        return x, y, abs(tx) >= abs(ty)
+        if pd < -0.5 and origin >= 0:  # last half-cell up to the stop line it just crossed
+            o = self.net.lanes[origin]
+            x, y = self.point(o.node, o.heading, (-0.5 - pd) * self.c, (LANE_ORDER[o.turn] + 0.5) * self.w)
+            return x, y, bool(DC[o.heading])
+        return None
 
     def exit_xy(self, ln, ahead: float):
         """A point `ahead` px past the far side of the junction, for a car leaving the map."""
@@ -192,7 +168,7 @@ class Renderer:
         lw, lh = (car_len, car_w) if horizontal else (car_w, car_len)
         rect = pygame.Rect(0, 0, lw, lh)
         rect.center = (round(ox + x), round(oy + y))
-        pygame.draw.rect(surf, CAR_COLOURS[vid % len(CAR_COLOURS)], rect, border_radius=1)
+        pygame.draw.rect(surf, DIR_COLOURS[self.net.v_dir[vid]], rect, border_radius=1)
         if car_w >= 5:
             pygame.draw.rect(surf, CAR_EDGE, rect, 1, border_radius=2)
 

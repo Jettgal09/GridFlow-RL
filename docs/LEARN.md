@@ -35,7 +35,7 @@ the rules. It is deliberately simple, and every rule can be explained in a sente
 | **Lane** | Every approach to a junction has 3 lanes: left, straight, right. A car picks its lane from where it will turn. |
 | **Movement rule** | A car moves forward one cell per second **if the cell in front was empty at the start of the second**. |
 | **Why that rule?** | It automatically gives a realistic queue discharge of one car every 2 s per lane (1800 cars/hour — the number traffic engineers use as "saturation flow"). |
-| **Junction** | A junction is 4 cells (about 30 m) across. A car that crosses the stop line drives through it at the same one cell per second, following a curve when it turns. A car leaving the city drives through a short exit lane before it counts as finished. |
+| **Junction** | A junction is 4 cells (about 30 m) across. A car that crosses the stop line drives through it at the same one cell per second, following a curve when it turns. A car leaving the city drives through a short exit lane before it counts as finished. The demo does not draw cars while they are inside a junction. |
 | **Spillback** | If the lane a car needs is full, the car waits even on green. This is how jams spread backwards. |
 | **Entry queue** | Cars arriving at the edge of the grid when their lane is full wait *outside*. That waiting is counted. |
 | **Phases** | Two: north–south green or east–west green. Switching costs 3 s (yellow + all-red) when nobody moves. |
@@ -250,6 +250,14 @@ An earlier version moved a car across the whole junction in one second, which
 looked like cars being fired across it and was physically wrong. Junctions are now
 4 cells (about 30 m) across, crossed at normal speed; all results were re-run
 after this change.
+
+**Why do cars disappear inside the junctions in the demo?**
+The model treats left turns as protected, so cars turning left and cars going
+straight the other way can use the same green without conflict. Drawn inside the
+junction, those streams would appear to drive through each other. So the demo
+hides cars while they cross (they are still there, and crossing still takes
+about 4 s), and colours each car by the direction it entered the city so you can
+follow where it goes.
 
 **What would you do next?**
 Port to SUMO with real map data, add pedestrian phases and protected-permissive

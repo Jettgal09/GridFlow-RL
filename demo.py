@@ -36,7 +36,7 @@ import pygame
 
 from gridflow import scenarios as S
 from gridflow.controllers import Actuated, FixedTime, MaxPressure
-from gridflow.render import Renderer
+from gridflow.render import DIR_COLOURS, DIR_NAMES, Renderer
 from gridflow.sim import Network
 
 BG = (232, 232, 228)
@@ -159,6 +159,16 @@ def main():
         for a, b, label in events:
             if a <= t < b:
                 text(f_text, f"{label} ({fmt(a)} to {fmt(b)})", RED_TEXT, PAD, 60)
+        # colour legend, right-aligned: "Car colour = direction entering the city:  [] northbound ..."
+        x = W - PAD
+        for d in (3, 2, 1, 0):
+            img = f_text.render(DIR_NAMES[d], True, INK)
+            x -= img.get_width()
+            screen.blit(img, (x, 60))
+            x -= 18
+            pygame.draw.rect(screen, DIR_COLOURS[d], (x, 63, 12, 12))
+            x -= 14
+        text(f_text, "Car colour = direction it entered the city:", GREY, x, 60, "topright")
         for k, s in enumerate(sides):
             x = PAD + k * (rw + GAP)
             s["rnd"].draw(screen, x, TOP_H, s["prev"], alpha)

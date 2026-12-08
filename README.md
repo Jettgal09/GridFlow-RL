@@ -7,8 +7,9 @@ safety shield that prevents congestion collapse.**
 ![Side-by-side simulation: actuated control (left) vs the RL agent (right), identical traffic, an accident partly blocking a central road](docs/demo_incident.gif)
 
 *Same cars, same routes, same accident. Left: classical vehicle-actuated control. Right: the RL
-agent. The coloured bar where each road meets a junction is its signal; queues are cars bunched up
-behind a red light.*
+agent. Cars are coloured by the direction they entered the city (northbound pink, eastbound orange,
+southbound blue, westbound green); the coloured bar where each road meets a junction is its signal.
+Cars take about 4 s to cross a junction and are not drawn while inside it.*
 
 ---
 

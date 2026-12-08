@@ -180,6 +180,7 @@ class Network:
         self.v_tidx = []
         self.v_next = []
         self.v_from = []   # lane a vehicle came from at its last junction (-1 = entered from outside)
+        self.v_dir = []    # heading the vehicle had when it entered the grid (for display only)
         cum = np.cumsum(self.scenario.turn_probs)
         self._turn_cum = cum / cum[-1]
 
@@ -215,6 +216,7 @@ class Network:
         self.v_tidx.append(0)
         self.v_next.append(STRAIGHT)
         self.v_from.append(-1)
+        self.v_dir.append(N)
         self.spawned += 1
         return vid
 
@@ -251,7 +253,9 @@ class Network:
         rates = self.scenario.rates(t)
         arrive = self.rng_arr.random(len(self.sources)) < rates
         for s in np.flatnonzero(arrive):
-            self.entry_q[s].append(self._new_vehicle())
+            vid = self._new_vehicle()
+            self.v_dir[vid] = self.sources[s][1]
+            self.entry_q[s].append(vid)
 
         # snapshot: is cell 0 of each lane free at the start of this step?
         tail_free = [(not ln.pos) or ln.pos[-1] > 0 for ln in lanes]
