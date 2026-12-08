@@ -4,11 +4,11 @@
 2×2 and 3×3 grids, deployed without retraining on 4×4 and 6×6 — with a one-line
 safety shield that prevents congestion collapse.**
 
-![Live comparison: vehicle-actuated control (left) vs GridFlow-RL (right), identical traffic, a crash blocking a central road](docs/demo_incident.gif)
+![Side-by-side simulation: actuated control (left) vs the RL agent (right), identical traffic, an accident partly blocking a central road](docs/demo_incident.gif)
 
-*Same cars, same routes, same crash (marked ⚠). Left: classical vehicle-actuated control. Right:
-GridFlow-RL. Red cars are stopped, blue are moving; the bars at each junction are the signals; the
-chart shows how many cars are waiting on each side over the hour.*
+*Same cars, same routes, same accident. Left: classical vehicle-actuated control. Right: the RL
+agent. The coloured bar where each road meets a junction is its signal; queues are cars bunched up
+behind a red light.*
 
 ---
 
@@ -99,9 +99,9 @@ uv run python demo.py --grid 4 --scenario incident        # zero-shot on a 4x4 g
 uv run python demo.py --left max_pressure --scenario surge
 ```
 
-The demo starts just before the scenario's key event at 5× real time with smooth motion; a
-timeline shows when the event happens and a live chart shows the gap between the two
-controllers. Keys: `SPACE` pause, `↑/↓` speed, `R` restart, `ESC` quit. Scenarios: `light`,
+The demo starts just before the scenario's main event and runs at 5× real time with smooth
+motion; the average wait per car for each side is shown under it, and a summary appears when
+the simulated hour ends. Keys: `SPACE` pause, `↑/↓` speed, `R` restart, `ESC` quit. Scenarios: `light`,
 `uniform`, `arterial`, `rush_hour`, `surge`, `incident`.
 
 Reproduce everything (≈ 25 min on a 24-thread laptop CPU, no GPU):

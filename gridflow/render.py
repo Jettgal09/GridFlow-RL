@@ -4,51 +4,46 @@ gridflow/render.py — Pygame drawing of a Network onto a surface.
 Pure drawing: it never changes the simulation.
 
 What you see
-  - City blocks between streets; asphalt roads with a centre line, lane
-    dividers, edge lines and painted turn arrows (kept dim so cars stand out).
+  - Grass between the streets; grey roads with a yellow centre line, white
+    lane lines and turn arrows.
   - Each approach has 3 lanes (from the centre line outward): left-turn,
     straight, right-turn. Traffic drives on the right.
-  - Cars: blue when moving, red when stopped (queueing).
-  - The bar across each approach at the junction is its signal:
-    green / amber (switching) / red.
-  - A pulsing amber frame with a warning sign = a road blocked by an incident.
-  - Amber "+n" at the map edge = cars waiting to enter the city.
+  - Cars in ordinary colours. A queue is simply cars bunched up behind a red light.
+  - The bar across each approach at the junction is its signal: green, yellow
+    (switching) or red.
+  - An "ACCIDENT" sign and cones mark a road that an incident has partly blocked.
+  - "+n" at the map edge = cars waiting to enter the city.
 
 Smooth motion: the simulation moves cars a whole cell per second. Given the
 positions from before the last step (`snapshot()`) and how far we are into the
-next second (`alpha`), cars are drawn part-way between cells instead of jumping.
+next second (`alpha`), cars are drawn part-way along — including across the
+junction and off the edge of the map — instead of jumping.
 """
 
 from __future__ import annotations
 
-import math
-
 import pygame
 
-from gridflow.sim import DC, DR, LEFT, RIGHT, STRAIGHT, Network
+from gridflow.sim import DC, DR, LEFT, RIGHT, STRAIGHT, Network, turn_heading
 
-BG = (18, 19, 23)
-BLOCK = (33, 40, 37)
-ROAD = (52, 55, 62)
-BOX = (60, 63, 71)
-DASH = (92, 96, 105)
-EDGE = (110, 114, 124)
-YELLOW = (150, 126, 58)
-ARROW = (86, 90, 99)
-CAR_MOVING = (104, 176, 255)
-CAR_STOPPED = (255, 92, 76)
-CAR_EDGE = (16, 17, 20)
-GREEN = (60, 220, 110)
-RED = (225, 56, 56)
-AMBER = (250, 190, 50)
-TEXT = (232, 234, 240)
-MUTED = (150, 155, 168)
+GRASS = (96, 140, 84)
+ROAD = (88, 90, 96)
+BOX = (96, 98, 104)
+LINE = (225, 225, 225)
+YELLOW = (230, 196, 60)
+GREEN = (40, 200, 70)
+RED = (220, 40, 40)
+AMBER = (245, 190, 40)
+CAR_EDGE = (30, 30, 34)
+TEXT = (20, 20, 20)
+CAR_COLOURS = [(236, 236, 236), (172, 176, 184), (46, 48, 54), (196, 44, 44),
+               (44, 86, 176), (38, 112, 74), (232, 192, 52), (120, 70, 40)]
 
 LANE_ORDER = {LEFT: 0, STRAIGHT: 1, RIGHT: 2}  # from centre line outward (right-hand traffic)
 
 
 class Renderer:
-    def __init__(self, net: Network, cell_px: int = 7, lane_px: int = 8, margin_cells: int = 12):
+    def __init__(self, net: Network, cell_px: int = 7, lane_px: int = 8, margin_cells: int = 8):
         self.net = net
         self.c = cell_px
         self.w = lane_px
@@ -58,7 +53,7 @@ class Renderer:
         self.spacing = self.box + self.seg
         self.width = 2 * self.margin + net.cols * self.box + (net.cols - 1) * self.seg
         self.height = 2 * self.margin + net.rows * self.box + (net.rows - 1) * self.seg
-        self.font = pygame.font.SysFont("consolas", max(12, lane_px + 3), bold=True)
+        self.font = pygame.font.Font(None, max(16, 2 * lane_px))
         self._bg = None
 
     # ------------------------------------------------------------ geometry
@@ -75,6 +70,20 @@ class Renderer:
         d = dist + self.box / 2
         return cx - dx * d + rx * lat, cy - dy * d + ry * lat
 
+    def lane_xy(self, ln, p: float):
+        """Centre of a car at (fractional) cell p of lane ln."""
+        dist = (ln.length - 1 - p + 0.5) * self.c
+        return self.point(ln.node, ln.heading, dist, (LANE_ORDER[ln.turn] + 0.5) * self.w)
+
+    def exit_xy(self, ln, ahead: float):
+        """A point `ahead` px past the far side of the junction, for a car leaving the map."""
+        h2 = turn_heading(ln.heading, ln.turn)
+        cx, cy = self.centre(ln.node)
+        dx, dy = DC[h2], DR[h2]
+        lat = 1.5 * self.w
+        d = self.box / 2 + ahead
+        return cx + dx * d - dy * lat, cy + dy * d + dx * lat
+
     def approach_len(self, node, h):
         return self.seg if self.net.upstream[node][h] is not None else self.margin
 
@@ -86,7 +95,7 @@ class Renderer:
     def _build_background(self):
         net, w = self.net, self.w
         bg = pygame.Surface((self.width, self.height))
-        bg.fill(BLOCK)
+        bg.fill(GRASS)
         half = self.box / 2
         for node in range(net.n_nodes):
             cx, cy = self.centre(node)
@@ -98,20 +107,18 @@ class Renderer:
             y1 = cy + half + (self.margin if r == net.rows - 1 else self.seg)
             pygame.draw.rect(bg, ROAD, (cx - half, y0, self.box, y1 - y0))
 
-        def line(a, b, col):
-            pygame.draw.line(bg, col, a, b, 1)
+        def line(a, b, col, width=1):
+            pygame.draw.line(bg, col, a, b, width)
 
         for node in range(net.n_nodes):
             for h in range(4):
                 length = self.approach_len(node, h)
-                line(self.point(node, h, 0, 0), self.point(node, h, length, 0), YELLOW)
-                for lat in (-3 * w + 1, 3 * w - 1):
-                    line(self.point(node, h, 0, lat), self.point(node, h, length, lat), EDGE)
-                for lat in (-2 * w, -w, w, 2 * w):
+                line(self.point(node, h, 0, 0), self.point(node, h, length, 0), YELLOW, 2)
+                for lat in (w, 2 * w):
                     d = 0
                     while d < length:
-                        seg_len = 4 if d > 4 * self.c else 4 * self.c
-                        line(self.point(node, h, d, lat), self.point(node, h, min(d + seg_len, length), lat), DASH)
+                        seg_len = 6 if d > 4 * self.c else 4 * self.c
+                        line(self.point(node, h, d, lat), self.point(node, h, min(d + seg_len, length), lat), LINE)
                         d += seg_len + 8
                 for turn, k in LANE_ORDER.items():
                     self._arrow(bg, node, h, turn, 3.2 * self.c, (k + 0.5) * w)
@@ -126,20 +133,27 @@ class Renderer:
         px, py = self.point(node, h, dist, lat)
         tail = (px - dx * 6, py - dy * 6)
         if turn == STRAIGHT:
-            tip = (px + dx * 5, py + dy * 5)
-            pts, (hx, hy) = [tail, tip], (dx, dy)
+            pts, (hx, hy) = [tail, (px + dx * 5, py + dy * 5)], (dx, dy)
         else:
             s = -1 if turn == LEFT else 1
             elbow = (px + dx, py + dy)
-            tip = (elbow[0] + s * rx * 4, elbow[1] + s * ry * 4)
-            pts, (hx, hy) = [tail, elbow, tip], (s * rx, s * ry)
-        pygame.draw.lines(surf, ARROW, False, pts, 1)
+            pts, (hx, hy) = [tail, elbow, (elbow[0] + s * rx * 4, elbow[1] + s * ry * 4)], (s * rx, s * ry)
+        pygame.draw.lines(surf, LINE, False, pts, 1)
         nx, ny = -hy, hx
         t = pts[-1]
-        pygame.draw.polygon(surf, ARROW, [t, (t[0] - hx * 3 + nx * 2, t[1] - hy * 3 + ny * 2),
-                                          (t[0] - hx * 3 - nx * 2, t[1] - hy * 3 - ny * 2)])
+        pygame.draw.polygon(surf, LINE, [t, (t[0] - hx * 3 + nx * 2, t[1] - hy * 3 + ny * 2),
+                                         (t[0] - hx * 3 - nx * 2, t[1] - hy * 3 - ny * 2)])
 
     # ------------------------------------------------------------ drawing
+    def _car(self, surf, ox, oy, x, y, horizontal, vid):
+        car_len, car_w = max(4, self.c - 1), max(3, self.w - 3)
+        lw, lh = (car_len, car_w) if horizontal else (car_w, car_len)
+        rect = pygame.Rect(0, 0, lw, lh)
+        rect.center = (round(ox + x), round(oy + y))
+        pygame.draw.rect(surf, CAR_COLOURS[vid % len(CAR_COLOURS)], rect, border_radius=2)
+        if car_w >= 5:
+            pygame.draw.rect(surf, CAR_EDGE, rect, 1, border_radius=2)
+
     def draw(self, surf: pygame.Surface, ox: int = 0, oy: int = 0, prev: dict | None = None,
              alpha: float = 1.0):
         net = self.net
@@ -148,9 +162,8 @@ class Renderer:
         prev_clip = surf.get_clip()
         surf.set_clip(pygame.Rect(ox, oy, self.width, self.height))
         surf.blit(self._bg, (ox, oy))
-        car_len, car_w = max(4, self.c - 1), max(3, self.w - 3)
-        outline = car_w >= 5  # on small cars a dark outline swallows the colour
-        pulse = 0.5 + 0.5 * math.sin(pygame.time.get_ticks() / 180.0)
+        lanes = net.lanes
+        seen = set()
         for node in range(net.n_nodes):
             for h in range(4):
                 green = net.is_green(node, h)
@@ -161,68 +174,68 @@ class Renderer:
                 a = self.point(node, h, -2, 1)
                 b = self.point(node, h, -2, 3 * self.w - 1)
                 pygame.draw.line(surf, col, (ox + a[0], oy + a[1]), (ox + b[0], oy + b[1]), 3)
-                lanes = net.approach[node][h]
-                if any(ln.incident_k for ln in lanes):
-                    self._incident(surf, ox, oy, node, h, pulse)
-                dx = DC[h]
-                lw, lh = (car_len, car_w) if dx else (car_w, car_len)
                 vis = self.approach_len(node, h) + self.c
-                for ln in lanes:
-                    lat = (LANE_ORDER[ln.turn] + 0.5) * self.w
+                for ln in net.approach[node][h]:
                     last = ln.length - 1
                     for idx, p in enumerate(ln.pos):
                         v = ln.vid[idx]
+                        seen.add(v)
                         was = prev.get(v) if prev is not None else None
-                        if was is not None:
-                            stopped = was == (ln.id, p)
-                            pd = p - 1 + alpha if was == (ln.id, p - 1) else p
-                        else:
-                            ahead = ln.pos[idx - 1] if idx > 0 else None
-                            stopped = (ahead is not None and ahead == p + 1) or p == last
-                            pd = p
-                        dist = (last - pd + 0.5) * self.c
-                        if dist > vis:
+                        if was is not None and was[0] != ln.id:
+                            # crossed a junction this second: glide from the old stop line into the new lane
+                            x0, y0 = self.lane_xy(lanes[was[0]], was[1])
+                            x1, y1 = self.lane_xy(ln, p)
+                            x, y = x0 + (x1 - x0) * alpha, y0 + (y1 - y0) * alpha
+                            horiz = bool(DC[ln.heading] if alpha >= 0.5 else DC[lanes[was[0]].heading])
+                            self._car(surf, ox, oy, x, y, horiz, v)
+                            continue
+                        pd = p - 1 + alpha if was == (ln.id, p - 1) else p
+                        if (last - pd + 0.5) * self.c > vis:
                             break  # beyond the visible part of an entry road
-                        x, y = self.point(node, h, dist, lat)
-                        rect = pygame.Rect(0, 0, lw, lh)
-                        rect.center = (round(ox + x), round(oy + y))
-                        pygame.draw.rect(surf, CAR_STOPPED if stopped else CAR_MOVING, rect, border_radius=2)
-                        if outline:
-                            pygame.draw.rect(surf, CAR_EDGE, rect, 1, border_radius=2)
+                        x, y = self.lane_xy(ln, pd)
+                        self._car(surf, ox, oy, x, y, bool(DC[h]), v)
+                if any(ln.incident_k for ln in net.approach[node][h]):
+                    self._accident(surf, ox, oy, node, h)
+        # cars that left the map this second: let them drive off instead of vanishing
+        if prev is not None and alpha < 1.0:
+            for v, (lid, p) in prev.items():
+                if v in seen:
+                    continue
+                ln = lanes[lid]
+                if p != ln.length - 1 or net.downstream[ln.node][turn_heading(ln.heading, ln.turn)] is not None:
+                    continue
+                x0, y0 = self.lane_xy(ln, p)
+                x1, y1 = self.exit_xy(ln, 3 * self.c)
+                h2 = turn_heading(ln.heading, ln.turn)
+                self._car(surf, ox, oy, x0 + (x1 - x0) * alpha, y0 + (y1 - y0) * alpha, bool(DC[h2]), v)
         for s, (node, h) in enumerate(net.sources):
             n = len(net.entry_q[s])
             if n:
                 x, y = self.point(node, h, self.margin - 10, 1.5 * self.w)
-                txt = self.font.render(f"+{n}", True, AMBER)
+                txt = self.font.render(f"+{n}", True, (255, 255, 255))
                 surf.blit(txt, (ox + x - txt.get_width() / 2, oy + y - txt.get_height() / 2))
         surf.set_clip(prev_clip)
 
-    def _incident(self, surf, ox, oy, node, h, pulse):
-        """Pulsing frame round the blocked approach and a warning sign beside it."""
-        w, reach = self.w, 7 * self.c
-        corners = [self.point(node, h, 0, 0), self.point(node, h, 0, 3 * w),
-                   self.point(node, h, reach, 3 * w), self.point(node, h, reach, 0)]
-        col = (250, int(120 + 90 * pulse), 40)
-        pygame.draw.polygon(surf, col, [(ox + x, oy + y) for x, y in corners], 2 + round(pulse))
-        x, y = self.point(node, h, reach / 2, 3 * w + 13)
-        size = 11
-        tri = [(ox + x, oy + y - size), (ox + x - size, oy + y + size * 0.8), (ox + x + size, oy + y + size * 0.8)]
-        pygame.draw.polygon(surf, AMBER, tri)
-        pygame.draw.polygon(surf, CAR_EDGE, tri, 1)
-        mark = self.font.render("!", True, CAR_EDGE)
-        surf.blit(mark, (ox + x - mark.get_width() / 2, oy + y - mark.get_height() / 2 + 2))
+    def _accident(self, surf, ox, oy, node, h):
+        """Cones across the blocked approach and an 'ACCIDENT' sign beside the road."""
+        w = self.w
+        for k in range(1, 8):  # a row of cones along the road's edge, beside the blocked stretch
+            x, y = self.point(node, h, k * self.c, 3 * w + 3)
+            pygame.draw.circle(surf, (250, 120, 20), (round(ox + x), round(oy + y)), max(2, w // 3))
+            pygame.draw.circle(surf, (255, 255, 255), (round(ox + x), round(oy + y)), max(1, w // 7))
+        x, y = self.point(node, h, 9 * self.c, 3 * w + 6)
+        label = self.font.render("ACCIDENT", True, (255, 255, 255))
+        r = label.get_rect()
+        r.inflate_ip(8, 4)
+        r.midleft = (ox + x, oy + y + 6)
+        pygame.draw.rect(surf, RED, r)
+        surf.blit(label, label.get_rect(center=r.center))
 
 
 def draw_hud(surf, font, x, y, title, net: Network, width):
-    """A compact stats panel under a simulation view (used for GIF export)."""
+    """One plain line of numbers under a simulation view."""
     m = net.metrics()
-    lines = [
-        (title, TEXT),
-        (f"time {net.t // 60:02d}:{net.t % 60:02d}   cars on grid {net.vehicles_in_network():4d}", MUTED),
-        (f"waiting now {net.stopped_now:4d}   queued outside {net.total_backlog():4d}", MUTED),
-        (f"avg wait / car {m['wait_per_vehicle_s']:6.1f} s", TEXT),
-        (f"finished trips {m['completed']:6d}", MUTED),
-    ]
-    pygame.draw.rect(surf, (30, 33, 40), (x, y, width, 18 * len(lines) + 10), border_radius=4)
-    for i, (s, col) in enumerate(lines):
-        surf.blit(font.render(s, True, col), (x + 10, y + 6 + 18 * i))
+    surf.blit(font.render(title, True, TEXT), (x, y))
+    line = (f"Avg wait per car: {m['wait_per_vehicle_s']:.1f} s     Cars waiting now: {net.stopped_now}"
+            f"     Trips finished: {m['completed']}")
+    surf.blit(font.render(line, True, TEXT), (x, y + 22))

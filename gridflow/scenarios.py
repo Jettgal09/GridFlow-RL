@@ -120,7 +120,7 @@ class Incident(Scenario):
         super().__init__(turn_probs=base.turn_probs)
         self.base, self.t_start, self.t_end, self.k = base, t_start, t_end, k
         self.name = "incident"
-        self.events = ((t_start, t_end, "Crash: one central road down to 1/3 capacity"),)
+        self.events = ((t_start, t_end, "Accident: a central road is down to 1/3 capacity"),)
 
     def bind(self, net):
         super().bind(net)
