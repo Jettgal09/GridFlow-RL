@@ -20,18 +20,19 @@ stopped, counting cars stuck waiting to enter the city.
 
 | Controller | Mean wait per car | vs best controller in each situation (1.00 = best) | Worst situation |
 |---|---|---|---|
-| **GridFlow-RL (ours)** | **38.8 s** | **1.03** | 1.36× |
-| Vehicle-actuated | 47.5 s | 1.31 | 1.60× |
-| Max-pressure + shield | 48.8 s | 1.33 | 2.34× |
-| Max-pressure | 64.5 s | 1.58 | 5.19× |
-| Fixed-time | 71.5 s | 2.19 | 10.3× |
+| **GridFlow-RL (ours)** | **37.5 s** | **1.02** | 1.17× |
+| Vehicle-actuated | 46.7 s | 1.31 | 1.59× |
+| Max-pressure + shield | 48.3 s | 1.35 | 2.11× |
+| Max-pressure | 55.0 s | 1.46 | 3.22× |
+| Fixed-time | 69.1 s | 2.12 | 10.1× |
 
-- **18–46 % less waiting** than every classical controller on average.
+- **20–46 % less waiting** than every classical controller on average.
 - **Best in 15 of 24** (grid, scenario) cells against the *best classical controller picked
-  after the fact per cell*; worse in 7, no clear difference in 2 (bootstrap 95 % CIs).
+  after the fact per cell*; worse in 6, no clear difference in 3 (bootstrap 95 % CIs).
 - **Works on grids it never saw**: on 4×4 and 6×6 it stays the lowest-wait controller overall.
 - **Honest limits**: a tuned fixed timer is slightly better (1–3 s) under perfectly even
-  traffic, and on the largest, most saturated main-road test (6×6 arterial) max-pressure wins.
+  traffic, and on the largest grid (6×6) the main-road, rush-hour and surge tests are won by
+  max-pressure, fixed-time and actuated control respectively.
 
 <p align="center">
 <img src="results/fig_grid_sizes.png" width="49%"> <img src="results/fig_timeseries.png" width="49%">
@@ -55,21 +56,25 @@ Full tables with confidence intervals: [`results/results.md`](results/results.md
    runs on any grid size. ([`gridflow/marl.py`](gridflow/marl.py))
 3. **A safety shield.** *If the chosen green cannot move a single car but the other
    direction can, switch.* One rule, applied at run time, no retraining. It cuts waiting
-   by ~25 % on the unseen 4×4 and 6×6 grids by preventing congestion collapse, and it
-   also rescues max-pressure. ([`gridflow/controllers.py`](gridflow/controllers.py))
+   by 9–12 % on the unseen 4×4 and 6×6 grids by preventing congestion collapse, and it
+   also improves max-pressure (55.0 s → 48.3 s on average). ([`gridflow/controllers.py`](gridflow/controllers.py))
 
 ### Ablations
 
 | Grid | Full method | Without shield | Without neighbour view |
 |---|---|---|---|
-| 2×2 | 19.8 s | +3 % | +2 % |
-| 3×3 | 29.2 s | +8 % | +1 % |
-| 4×4 *(unseen)* | 39.3 s | **+25 %** | +1 % |
-| 6×6 *(unseen)* | 67.0 s | **+25 %** | +1 % |
+| 2×2 | 19.5 s | +0 % | +2 % |
+| 3×3 | 28.9 s | +1 % | +1 % |
+| 4×4 *(unseen)* | 38.4 s | **+9 %** | −1 % |
+| 6×6 *(unseen)* | 63.1 s | **+12 %** | **−9 %** |
 
 The shield matters most exactly where it should: on unseen, larger networks. The explicit
-neighbour view adds little once the agent can see its own blocked lanes — that local
-signal already carries most of the downstream information. We report it as found.
+neighbour view does **not** help: on the training sizes it is worth 1–2 %, and on the
+largest unseen grid the agent *without* it waits 9 % less. The agent's own "blocked lane"
+inputs already carry most of the downstream information, and the extra inputs appear to
+tie the policy more closely to the grid sizes it trained on. The neighbour-aware agent was
+fixed as the main method before the test results were seen, so it stays the headline; the
+ablation is reported as found.
 
 ---
 
@@ -93,7 +98,7 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```powershell
 uv sync                                                   # install
-uv run python -m pytest                                   # 7 simulator tests
+uv run python -m pytest                                   # 9 simulator tests
 uv run python demo.py                                     # live side-by-side demo (3x3, crash scenario)
 uv run python demo.py --grid 4 --scenario incident        # zero-shot on a 4x4 grid
 uv run python demo.py --left max_pressure --scenario surge

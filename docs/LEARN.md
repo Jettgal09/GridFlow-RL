@@ -35,6 +35,7 @@ the rules. It is deliberately simple, and every rule can be explained in a sente
 | **Lane** | Every approach to a junction has 3 lanes: left, straight, right. A car picks its lane from where it will turn. |
 | **Movement rule** | A car moves forward one cell per second **if the cell in front was empty at the start of the second**. |
 | **Why that rule?** | It automatically gives a realistic queue discharge of one car every 2 s per lane (1800 cars/hour — the number traffic engineers use as "saturation flow"). |
+| **Junction** | A junction is 4 cells (about 30 m) across. A car that crosses the stop line drives through it at the same one cell per second, following a curve when it turns. A car leaving the city drives through a short exit lane before it counts as finished. |
 | **Spillback** | If the lane a car needs is full, the car waits even on green. This is how jams spread backwards. |
 | **Entry queue** | Cars arriving at the edge of the grid when their lane is full wait *outside*. That waiting is counted. |
 | **Phases** | Two: north–south green or east–west green. Switching costs 3 s (yellow + all-red) when nobody moves. |
@@ -149,40 +150,43 @@ Full tables: `results/results.md`. What to remember:
 
 | Controller | Mean wait per car | On average, how far from the best in each situation | Worst situation |
 |---|---|---|---|
-| **GridFlow-RL (ours)** | **38.8 s** | 3 % | 1.36× |
-| Vehicle-actuated | 47.5 s | 31 % | 1.60× |
-| Max-pressure + shield | 48.8 s | 33 % | 2.34× |
-| Max-pressure | 64.5 s | 58 % | 5.19× |
-| Fixed-time | 71.5 s | 119 % | 10.3× |
+| **GridFlow-RL (ours)** | **37.5 s** | 2 % | 1.17× |
+| Vehicle-actuated | 46.7 s | 31 % | 1.59× |
+| Max-pressure + shield | 48.3 s | 35 % | 2.11× |
+| Max-pressure | 55.0 s | 46 % | 3.22× |
+| Fixed-time | 69.1 s | 112 % | 10.1× |
 
 **How to say it in one breath:** "Averaged over four grid sizes, six scenarios
-and ten test seeds, our agent cuts waiting by 18 % against the best classical
+and ten test seeds, our agent cuts waiting by 20 % against the best classical
 controller and by 46 % against a fixed timer. More importantly, every classical
 method has a situation where it falls apart — fixed-time on a busy main road,
-max-pressure in a surge — while ours stays within 3 % of the best on average."
+max-pressure in a surge — while ours stays within 2 % of the best on average."
 
-**Where it wins**: incidents (17–32 % less waiting than the best other method,
+**Where it wins**: incidents (14–32 % less waiting than the best other method,
 depending on grid size), busy main roads up to 4×4, light traffic at every size,
 surges up to 4×4, and on the unseen 4×4 grid in every scenario except perfectly
 even traffic.
 
 **Where it loses (say this before they ask)**:
-- Perfectly even traffic: a tuned 15-s fixed timer is 1–3 s better. With
-  identical demand everywhere, a fast fixed rhythm is close to optimal and there
-  is little to adapt to.
-- The largest, most saturated main-road test (6×6 arterial): max-pressure is
-  better (78 s vs 106 s). The main road there is 6 junctions long; the agent only
-  ever trained on corridors of 2–3. Zero-shot transfer has limits.
-- 6×6 surge: actuated is slightly better (85 s vs 94 s).
+- Perfectly even traffic: a tuned 15-s fixed timer is up to 3 s better on 3×3
+  and larger grids. With identical demand everywhere, a fast fixed rhythm is
+  close to optimal and there is little to adapt to.
+- The largest grid (6×6), which is four times the size of anything it trained on:
+  max-pressure wins the main-road test (79 s vs 91 s), fixed-time wins rush hour
+  (62 s vs 72 s) and actuated wins the surge (84 s vs 88 s). The roads there are
+  6 junctions long; the agent only ever trained on 2–3. Zero-shot transfer has limits.
 
-**Ablations**: removing the shield costs **+25 %** waiting on unseen 4×4 and 6×6
-grids (it prevents collapse exactly where generalisation is hardest). Removing
-the neighbour view costs only **~1 %** — an honest negative result: the agent's
-own "blocked lane" inputs already tell it most of what the neighbour numbers
-would. Saying this clearly is a strength, not a weakness.
+**Ablations**: removing the shield costs **+9 %** waiting on the unseen 4×4 grid
+and **+12 %** on 6×6 (it prevents collapse exactly where generalisation is
+hardest). The neighbour view does **not** help: it is worth 1–2 % on the training
+sizes, and on 6×6 the agent *without* it waits 9 % less. An honest negative
+result: the agent's own "blocked lane" inputs already tell it most of what the
+neighbour numbers would, and the extra inputs seem to tie it to the grid sizes it
+trained on. We kept the neighbour-aware agent as the main method because that was
+decided before looking at the test results; choosing afterwards would be cheating.
 
-**Learning**: the agent learns in about 300,000 samples (first few minutes)
-and stays stable to 5 million; all 5 training seeds land within 36–43 s.
+**Learning**: the agent learns within the first few hundred thousand samples
+and stays stable to 5 million; all 5 training seeds land between 35 and 41 s.
 
 ---
 
@@ -232,10 +236,20 @@ It decided only every 10 s and could not see cars about to arrive or lanes stuck
 behind full roads — exactly the information the strong baselines use. The commit
 history shows this diagnosis and the fix.
 
-**Why didn't the neighbour view help much?**
+**Why didn't the neighbour view help? Why not switch to the local-only agent?**
 The agent already sees, locally, when its own cars are stuck because the road
-ahead is full. That is most of what the neighbour numbers add. We kept the
-ablation in the report because negative results are results.
+ahead is full. That is most of what the neighbour numbers add, and on the 6×6
+grid the extra inputs even hurt (9 % more waiting), probably because they make
+the policy more specific to the grid sizes it trained on. We did not switch the
+main method to the local-only agent because the choice was fixed before the test
+results; picking whichever variant scores best on the test set would overstate
+the result. Negative results are results.
+
+**Why does a car take time to cross a junction in your simulator?**
+An earlier version moved a car across the whole junction in one second, which
+looked like cars being fired across it and was physically wrong. Junctions are now
+4 cells (about 30 m) across, crossed at normal speed; all results were re-run
+after this change.
 
 **What would you do next?**
 Port to SUMO with real map data, add pedestrian phases and protected-permissive

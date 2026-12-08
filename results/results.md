@@ -5,45 +5,45 @@
 
 | scenario | Fixed-time | Actuated | Max-pressure | Max-pressure + shield | RL, no shield | RL local-only + shield | GridFlow-RL (ours) |
 |---|---|---|---|---|---|---|---|
-| light | 13.8 ± 0.1 | 9.8 ± 0.2 | 16.0 ± 0.1 | 16.0 ± 0.1 | **9.5 ± 0.1** | 9.5 ± 0.1 | 9.5 ± 0.1 |
-| uniform | **20.6 ± 0.7** | 31.8 ± 0.6 | 22.4 ± 0.4 | 22.4 ± 0.4 | 20.6 ± 0.6 | 20.6 ± 0.6 | 20.7 ± 0.6 |
-| arterial | 169.4 ± 14.3 | 22.4 ± 0.7 | 24.1 ± 0.3 | 24.2 ± 0.3 | **16.4 ± 0.5** | 16.7 ± 0.6 | 16.4 ± 0.5 |
-| rush_hour | 30.6 ± 2.4 | 32.0 ± 1.7 | **28.1 ± 2.1** | 28.1 ± 2.2 | 29.8 ± 2.6 | 31.4 ± 3.1 | 29.6 ± 2.6 |
-| surge | 81.7 ± 3.3 | 38.2 ± 2.3 | 31.6 ± 2.6 | 31.2 ± 1.8 | 31.0 ± 6.0 | 28.9 ± 1.5 | **28.2 ± 1.4** |
-| incident | 40.9 ± 5.4 | 21.0 ± 0.5 | 21.1 ± 0.2 | 21.1 ± 0.2 | 14.3 ± 0.3 | 14.4 ± 0.3 | **14.3 ± 0.3** |
+| light | 13.0 ± 0.1 | 9.9 ± 0.2 | 16.3 ± 0.2 | 16.2 ± 0.2 | 9.6 ± 0.1 | 9.7 ± 0.1 | **9.6 ± 0.1** |
+| uniform | 20.5 ± 0.6 | 32.2 ± 0.7 | 22.5 ± 0.5 | 22.5 ± 0.5 | 20.4 ± 0.5 | **20.3 ± 0.6** | 20.4 ± 0.5 |
+| arterial | 165.2 ± 14.5 | 22.3 ± 0.7 | 26.1 ± 0.5 | 26.1 ± 0.5 | 16.4 ± 0.5 | **16.2 ± 0.5** | 16.4 ± 0.5 |
+| rush_hour | 29.3 ± 2.2 | 31.5 ± 1.5 | 27.8 ± 2.0 | **27.3 ± 2.0** | 28.7 ± 2.8 | 28.7 ± 2.7 | 28.5 ± 2.7 |
+| surge | 78.9 ± 3.3 | 37.1 ± 2.9 | 29.9 ± 1.9 | 29.8 ± 1.5 | **28.1 ± 1.4** | 30.3 ± 1.5 | 28.2 ± 1.5 |
+| incident | 37.5 ± 5.4 | 21.0 ± 0.5 | 21.9 ± 0.3 | 21.9 ± 0.3 | 14.2 ± 0.3 | **14.1 ± 0.3** | 14.2 ± 0.3 |
 
 ## Grid 3x3 (seen in training)
 
 | scenario | Fixed-time | Actuated | Max-pressure | Max-pressure + shield | RL, no shield | RL local-only + shield | GridFlow-RL (ours) |
 |---|---|---|---|---|---|---|---|
-| light | 20.1 ± 0.2 | 14.9 ± 0.2 | 23.7 ± 0.3 | 23.4 ± 0.2 | **14.0 ± 0.1** | 14.0 ± 0.1 | 14.0 ± 0.1 |
-| uniform | **29.6 ± 0.5** | 46.7 ± 0.7 | 33.3 ± 0.4 | 33.3 ± 0.4 | 30.5 ± 0.5 | 30.5 ± 0.5 | 30.5 ± 0.5 |
-| arterial | 176.9 ± 9.2 | 39.9 ± 1.0 | 37.6 ± 0.6 | 37.5 ± 0.5 | 29.8 ± 0.7 | 30.2 ± 0.8 | **29.7 ± 0.7** |
-| rush_hour | 38.8 ± 3.1 | 45.6 ± 2.3 | **38.4 ± 2.8** | 39.3 ± 4.0 | 38.5 ± 3.9 | 39.8 ± 4.5 | 38.5 ± 3.8 |
-| surge | 88.9 ± 2.5 | 51.1 ± 2.3 | 78.0 ± 60.1 | 48.9 ± 4.3 | 55.0 ± 12.8 | **40.2 ± 1.6** | 40.6 ± 1.9 |
-| incident | 44.5 ± 4.5 | 33.9 ± 0.9 | 30.7 ± 0.3 | 30.5 ± 0.4 | 22.0 ± 0.4 | 22.0 ± 0.4 | **22.0 ± 0.4** |
+| light | 18.8 ± 0.2 | 15.0 ± 0.3 | 24.8 ± 0.1 | 24.5 ± 0.2 | 14.4 ± 0.1 | 14.5 ± 0.1 | **14.4 ± 0.1** |
+| uniform | **29.3 ± 0.5** | 46.1 ± 0.7 | 34.0 ± 0.4 | 34.0 ± 0.4 | 30.0 ± 0.5 | 29.8 ± 0.4 | 30.0 ± 0.5 |
+| arterial | 172.6 ± 9.3 | 40.0 ± 1.0 | 40.0 ± 0.4 | 39.9 ± 0.7 | 29.6 ± 0.8 | **29.4 ± 0.8** | 29.6 ± 0.7 |
+| rush_hour | 37.4 ± 2.7 | 43.0 ± 2.4 | 38.6 ± 2.3 | 38.4 ± 2.3 | 37.4 ± 3.8 | **36.8 ± 3.5** | 37.4 ± 3.8 |
+| surge | 85.7 ± 2.4 | 51.5 ± 2.5 | 68.1 ± 45.4 | 45.6 ± 2.0 | 42.3 ± 6.7 | 42.2 ± 1.8 | **39.9 ± 2.2** |
+| incident | 41.3 ± 4.3 | 33.4 ± 0.9 | 32.2 ± 0.3 | 32.2 ± 0.3 | 21.9 ± 0.4 | **21.8 ± 0.4** | 22.0 ± 0.4 |
 
 ## Grid 4x4 (NEVER seen in training (zero-shot))
 
 | scenario | Fixed-time | Actuated | Max-pressure | Max-pressure + shield | RL, no shield | RL local-only + shield | GridFlow-RL (ours) |
 |---|---|---|---|---|---|---|---|
-| light | 26.2 ± 0.2 | 20.0 ± 0.3 | 31.1 ± 0.3 | 30.5 ± 0.3 | 18.5 ± 0.2 | 18.5 ± 0.2 | **18.5 ± 0.2** |
-| uniform | **38.4 ± 0.3** | 61.3 ± 0.7 | 43.6 ± 0.3 | 43.5 ± 0.2 | 40.2 ± 0.4 | 40.3 ± 0.4 | 40.2 ± 0.4 |
-| arterial | 187.3 ± 10.1 | 59.2 ± 1.1 | 49.5 ± 1.3 | 49.2 ± 1.3 | **43.3 ± 2.2** | 48.1 ± 6.2 | 43.5 ± 2.3 |
-| rush_hour | 47.0 ± 2.3 | 55.7 ± 2.0 | 46.9 ± 2.0 | 46.9 ± 2.3 | 45.5 ± 2.6 | 45.7 ± 2.4 | **45.3 ± 2.4** |
-| surge | 97.4 ± 3.4 | 65.8 ± 2.2 | 308.7 ± 20.1 | 97.4 ± 13.5 | 119.6 ± 29.4 | **56.6 ± 4.2** | 59.4 ± 5.4 |
-| incident | 40.2 ± 2.7 | 44.0 ± 0.6 | 39.4 ± 0.4 | 39.2 ± 0.4 | **28.9 ± 0.4** | 29.0 ± 0.4 | 29.0 ± 0.4 |
+| light | 24.4 ± 0.1 | 20.0 ± 0.4 | 33.1 ± 0.3 | 32.9 ± 0.2 | **19.2 ± 0.2** | 19.2 ± 0.1 | 19.2 ± 0.2 |
+| uniform | **37.8 ± 0.3** | 59.9 ± 0.7 | 44.5 ± 0.4 | 44.5 ± 0.3 | 39.4 ± 0.3 | 39.3 ± 0.3 | 39.5 ± 0.3 |
+| arterial | 182.9 ± 9.9 | 57.0 ± 2.0 | 52.0 ± 0.9 | 51.8 ± 1.0 | 42.9 ± 2.0 | **42.3 ± 1.7** | 42.8 ± 1.7 |
+| rush_hour | 45.0 ± 1.9 | 55.4 ± 1.9 | 47.8 ± 1.8 | 47.9 ± 1.7 | 43.7 ± 2.3 | 43.6 ± 2.5 | **43.3 ± 2.3** |
+| surge | 94.0 ± 3.4 | 65.2 ± 2.3 | 127.3 ± 54.9 | 84.9 ± 19.5 | 77.0 ± 15.8 | **55.2 ± 2.5** | 57.1 ± 4.9 |
+| incident | 37.8 ± 1.7 | 43.6 ± 0.8 | 41.3 ± 0.4 | 41.1 ± 0.4 | 28.8 ± 0.4 | **28.7 ± 0.4** | 28.8 ± 0.4 |
 
 ## Grid 6x6 (NEVER seen in training (zero-shot))
 
 | scenario | Fixed-time | Actuated | Max-pressure | Max-pressure + shield | RL, no shield | RL local-only + shield | GridFlow-RL (ours) |
 |---|---|---|---|---|---|---|---|
-| light | 37.8 ± 0.2 | 28.9 ± 0.3 | 45.3 ± 0.2 | 44.3 ± 0.2 | 26.7 ± 0.1 | 26.7 ± 0.2 | **26.7 ± 0.2** |
-| uniform | **55.3 ± 0.5** | 87.3 ± 0.7 | 63.4 ± 0.5 | 63.4 ± 0.6 | 58.2 ± 0.7 | 58.1 ± 0.7 | 58.2 ± 0.6 |
-| arterial | 203.5 ± 6.8 | 100.5 ± 3.0 | 79.0 ± 2.9 | **78.0 ± 2.6** | 129.2 ± 32.1 | 120.2 ± 21.8 | 106.4 ± 18.4 |
-| rush_hour | **64.9 ± 2.1** | 81.4 ± 1.9 | 69.1 ± 1.9 | 68.9 ± 2.3 | 83.2 ± 18.5 | 73.7 ± 8.9 | 74.5 ± 10.7 |
-| surge | 111.4 ± 2.8 | 84.7 ± 1.3 | 330.7 ± 8.9 | 198.4 ± 13.3 | 163.7 ± 18.5 | **83.6 ± 5.8** | 93.5 ± 5.7 |
-| incident | 51.4 ± 2.3 | 64.1 ± 0.3 | 55.8 ± 0.3 | 55.4 ± 0.3 | **42.4 ± 0.2** | 42.4 ± 0.3 | 42.4 ± 0.2 |
+| light | 35.0 ± 0.1 | 28.8 ± 0.3 | 48.9 ± 0.2 | 48.4 ± 0.1 | 28.0 ± 0.2 | 28.1 ± 0.1 | **28.0 ± 0.1** |
+| uniform | **54.3 ± 0.6** | 86.4 ± 0.6 | 65.0 ± 0.5 | 64.9 ± 0.4 | 56.8 ± 0.6 | 56.7 ± 0.6 | 56.9 ± 0.6 |
+| arterial | 198.6 ± 6.8 | 95.5 ± 2.6 | 79.2 ± 2.1 | **79.2 ± 2.0** | 95.2 ± 13.1 | 80.6 ± 6.6 | 91.3 ± 10.4 |
+| rush_hour | **62.1 ± 1.9** | 79.2 ± 1.6 | 69.9 ± 1.2 | 70.3 ± 1.9 | 76.0 ± 16.1 | 62.9 ± 3.5 | 72.4 ± 11.0 |
+| surge | 106.9 ± 2.8 | 83.5 ± 1.4 | 268.9 ± 12.3 | 176.0 ± 19.2 | 127.1 ± 13.1 | **74.4 ± 2.3** | 88.0 ± 3.7 |
+| incident | 49.1 ± 1.2 | 63.5 ± 0.6 | 58.7 ± 0.3 | 58.5 ± 0.3 | 42.2 ± 0.2 | **42.1 ± 0.3** | 42.2 ± 0.2 |
 
 ## GridFlow-RL vs the best classical controller in each cell
 
@@ -51,32 +51,32 @@ Paired difference in wait per vehicle (negative = ours better), bootstrap 95% CI
 
 | grid | scenario | best classical | classical | ours | diff | 95% CI | verdict |
 |---|---|---|---|---|---|---|---|
-| 2x2 | light | Actuated | 9.8 | 9.5 | -0.4 | [-0.5, -0.2] | ours better |
-| 2x2 | uniform | Fixed-time | 20.6 | 20.7 | +0.1 | [-0.2, +0.3] | no clear difference |
-| 2x2 | arterial | Actuated | 22.4 | 16.4 | -6.0 | [-6.2, -5.8] | ours better |
-| 2x2 | rush_hour | Max-pressure | 28.1 | 29.6 | +1.5 | [+0.6, +2.5] | ours worse |
-| 2x2 | surge | Max-pressure + shield | 31.2 | 28.2 | -2.9 | [-3.9, -2.0] | ours better |
-| 2x2 | incident | Actuated | 21.0 | 14.3 | -6.8 | [-7.0, -6.5] | ours better |
-| 3x3 | light | Actuated | 14.9 | 14.0 | -0.9 | [-1.0, -0.8] | ours better |
-| 3x3 | uniform | Fixed-time | 29.6 | 30.5 | +0.9 | [+0.7, +1.1] | ours worse |
-| 3x3 | arterial | Max-pressure + shield | 37.5 | 29.7 | -7.7 | [-8.1, -7.4] | ours better |
-| 3x3 | rush_hour | Max-pressure | 38.4 | 38.5 | +0.1 | [-1.1, +1.5] | no clear difference |
-| 3x3 | surge | Max-pressure + shield | 48.9 | 40.6 | -8.3 | [-11.2, -5.6] | ours better |
-| 3x3 | incident | Max-pressure + shield | 30.5 | 22.0 | -8.5 | [-8.6, -8.4] | ours better |
-| 4x4 | light | Actuated | 20.0 | 18.5 | -1.5 | [-1.7, -1.3] | ours better |
-| 4x4 | uniform | Fixed-time | 38.4 | 40.2 | +1.8 | [+1.6, +2.0] | ours worse |
-| 4x4 | arterial | Max-pressure + shield | 49.2 | 43.5 | -5.7 | [-6.6, -4.7] | ours better |
-| 4x4 | rush_hour | Max-pressure | 46.9 | 45.3 | -1.6 | [-2.3, -0.8] | ours better |
-| 4x4 | surge | Actuated | 65.8 | 59.4 | -6.4 | [-9.6, -2.6] | ours better |
-| 4x4 | incident | Max-pressure + shield | 39.2 | 29.0 | -10.2 | [-10.4, -10.0] | ours better |
-| 6x6 | light | Actuated | 28.9 | 26.7 | -2.2 | [-2.4, -2.0] | ours better |
-| 6x6 | uniform | Fixed-time | 55.3 | 58.2 | +2.9 | [+2.6, +3.1] | ours worse |
-| 6x6 | arterial | Max-pressure + shield | 78.0 | 106.4 | +28.4 | [+13.6, +45.4] | ours worse |
-| 6x6 | rush_hour | Fixed-time | 64.9 | 74.5 | +9.6 | [+2.5, +19.2] | ours worse |
-| 6x6 | surge | Actuated | 84.7 | 93.5 | +8.8 | [+3.7, +14.1] | ours worse |
-| 6x6 | incident | Fixed-time | 51.4 | 42.4 | -9.0 | [-11.3, -7.6] | ours better |
+| 2x2 | light | Actuated | 9.9 | 9.6 | -0.3 | [-0.5, -0.1] | ours better |
+| 2x2 | uniform | Fixed-time | 20.5 | 20.4 | -0.2 | [-0.3, +0.0] | no clear difference |
+| 2x2 | arterial | Actuated | 22.3 | 16.4 | -5.9 | [-6.3, -5.6] | ours better |
+| 2x2 | rush_hour | Max-pressure + shield | 27.3 | 28.5 | +1.2 | [-0.0, +2.3] | no clear difference |
+| 2x2 | surge | Max-pressure + shield | 29.8 | 28.2 | -1.6 | [-2.7, -0.7] | ours better |
+| 2x2 | incident | Actuated | 21.0 | 14.2 | -6.8 | [-7.1, -6.5] | ours better |
+| 3x3 | light | Actuated | 15.0 | 14.4 | -0.6 | [-0.8, -0.4] | ours better |
+| 3x3 | uniform | Fixed-time | 29.3 | 30.0 | +0.7 | [+0.4, +0.9] | ours worse |
+| 3x3 | arterial | Max-pressure + shield | 39.9 | 29.6 | -10.3 | [-10.7, -10.0] | ours better |
+| 3x3 | rush_hour | Fixed-time | 37.4 | 37.4 | -0.0 | [-1.6, +1.6] | no clear difference |
+| 3x3 | surge | Max-pressure + shield | 45.6 | 39.9 | -5.7 | [-6.6, -4.9] | ours better |
+| 3x3 | incident | Max-pressure + shield | 32.2 | 22.0 | -10.2 | [-10.5, -9.9] | ours better |
+| 4x4 | light | Actuated | 20.0 | 19.2 | -0.8 | [-1.0, -0.6] | ours better |
+| 4x4 | uniform | Fixed-time | 37.8 | 39.5 | +1.7 | [+1.5, +1.9] | ours worse |
+| 4x4 | arterial | Max-pressure + shield | 51.8 | 42.8 | -9.0 | [-9.8, -8.1] | ours better |
+| 4x4 | rush_hour | Fixed-time | 45.0 | 43.3 | -1.7 | [-3.0, -0.4] | ours better |
+| 4x4 | surge | Actuated | 65.2 | 57.1 | -8.1 | [-11.5, -4.3] | ours better |
+| 4x4 | incident | Fixed-time | 37.8 | 28.8 | -9.0 | [-10.4, -7.7] | ours better |
+| 6x6 | light | Actuated | 28.8 | 28.0 | -0.8 | [-1.0, -0.6] | ours better |
+| 6x6 | uniform | Fixed-time | 54.3 | 56.9 | +2.6 | [+2.3, +3.0] | ours worse |
+| 6x6 | arterial | Max-pressure + shield | 79.2 | 91.3 | +12.1 | [+4.4, +21.5] | ours worse |
+| 6x6 | rush_hour | Fixed-time | 62.1 | 72.4 | +10.3 | [+1.3, +21.1] | ours worse |
+| 6x6 | surge | Actuated | 83.5 | 88.0 | +4.5 | [+2.0, +7.4] | ours worse |
+| 6x6 | incident | Fixed-time | 49.1 | 42.2 | -7.0 | [-8.1, -6.2] | ours better |
 
-Ours clearly better in 15, clearly worse in 7, no clear difference in 2 of 24 cells.
+Ours clearly better in 15, clearly worse in 6, no clear difference in 3 of 24 cells.
 
 
 ## Robustness: no single classical controller is good everywhere
@@ -85,11 +85,11 @@ For each of the 24 (grid, scenario) cells, wait divided by the best controller's
 
 | controller | mean ratio | worst case | worst cell | cells where it is best |
 |---|---|---|---|---|
-| GridFlow-RL (ours) | 1.03 | 1.36x | 6x6 arterial | 15 |
-| Actuated | 1.31 | 1.60x | 4x4 uniform | 1 |
-| Max-pressure + shield | 1.33 | 2.34x | 6x6 surge | 1 |
-| Max-pressure | 1.58 | 5.19x | 4x4 surge | 2 |
-| Fixed-time | 2.19 | 10.30x | 2x2 arterial | 5 |
+| GridFlow-RL (ours) | 1.02 | 1.17x | 6x6 rush_hour | 17 |
+| Actuated | 1.31 | 1.59x | 6x6 uniform | 1 |
+| Max-pressure + shield | 1.35 | 2.11x | 6x6 surge | 2 |
+| Max-pressure | 1.46 | 3.22x | 6x6 surge | 0 |
+| Fixed-time | 2.12 | 10.09x | 2x2 arterial | 4 |
 
 ## Ablations: what does each ingredient contribute?
 
@@ -97,39 +97,39 @@ Mean wait per vehicle over all scenarios (s). Positive change = worse without it
 
 | grid | full method | Remove the shield | Remove the neighbour view |
 |---|---|---|---|
-| 2x2 | 19.8 | 20.3 (+3%) | 20.2 (+2%) |
-| 3x3 | 29.2 | 31.6 (+8%) | 29.5 (+1%) |
-| 4x4 | 39.3 | 49.3 (+25%) | 39.7 (+1%) |
-| 6x6 | 67.0 | 83.9 (+25%) | 67.5 (+1%) |
+| 2x2 | 19.5 | 19.6 (+0%) | 19.9 (+2%) |
+| 3x3 | 28.9 | 29.3 (+1%) | 29.1 (+1%) |
+| 4x4 | 38.4 | 41.8 (+9%) | 38.1 (-1%) |
+| 6x6 | 63.1 | 70.9 (+12%) | 57.5 (-9%) |
 
 ## Spread across training seeds (all grids and scenarios pooled)
 
 | controller | training seed | mean wait per vehicle (s) |
 |---|---|---|
-| RL local-only + shield | 0 | 40.8 |
-| RL local-only + shield | 1 | 39.2 |
-| RL local-only + shield | 2 | 42.5 |
-| RL local-only + shield | 3 | 36.7 |
-| RL local-only + shield | 4 | 36.9 |
-| RL, no shield | 0 | 59.7 |
-| RL, no shield | 1 | 36.4 |
-| RL, no shield | 2 | 52.7 |
-| RL, no shield | 3 | 41.8 |
-| RL, no shield | 4 | 40.7 |
-| GridFlow-RL (ours) | 0 | 42.8 |
-| GridFlow-RL (ours) | 1 | 36.4 |
-| GridFlow-RL (ours) | 2 | 40.6 |
-| GridFlow-RL (ours) | 3 | 37.6 |
-| GridFlow-RL (ours) | 4 | 36.7 |
+| RL local-only + shield | 0 | 36.2 |
+| RL local-only + shield | 1 | 36.0 |
+| RL local-only + shield | 2 | 36.1 |
+| RL local-only + shield | 3 | 36.6 |
+| RL local-only + shield | 4 | 35.7 |
+| RL, no shield | 0 | 42.9 |
+| RL, no shield | 1 | 38.6 |
+| RL, no shield | 2 | 37.0 |
+| RL, no shield | 3 | 47.5 |
+| RL, no shield | 4 | 36.0 |
+| GridFlow-RL (ours) | 0 | 36.7 |
+| GridFlow-RL (ours) | 1 | 38.1 |
+| GridFlow-RL (ours) | 2 | 37.0 |
+| GridFlow-RL (ours) | 3 | 40.5 |
+| GridFlow-RL (ours) | 4 | 35.2 |
 
 ## Secondary metrics, 3x3, all scenarios pooled
 
 | controller | mean travel time (s) | throughput (veh/h) | max cars queued outside | switches per junction per hour |
 |---|---|---|---|---|
-| Fixed-time | 141.1 | 9321 | 282 | 200 |
-| Actuated | 114.7 | 9487 | 73 | 155 |
-| Max-pressure | 110.9 | 9446 | 62 | 153 |
-| Max-pressure + shield | 111.4 | 9491 | 34 | 155 |
-| RL, no shield | 105.1 | 9485 | 70 | 275 |
-| RL local-only + shield | 105.3 | 9507 | 60 | 274 |
-| GridFlow-RL (ours) | 105.1 | 9508 | 56 | 276 |
+| Fixed-time | 157.7 | 9291 | 271 | 200 |
+| Actuated | 133.1 | 9441 | 70 | 155 |
+| Max-pressure | 130.5 | 9410 | 48 | 150 |
+| Max-pressure + shield | 130.6 | 9445 | 27 | 152 |
+| RL, no shield | 123.6 | 9458 | 55 | 268 |
+| RL local-only + shield | 123.9 | 9462 | 58 | 276 |
+| GridFlow-RL (ours) | 123.7 | 9462 | 53 | 268 |

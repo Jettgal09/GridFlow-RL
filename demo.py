@@ -82,7 +82,7 @@ def main():
     ap.add_argument("--scenario", default="incident", choices=S.EVAL_SCENARIOS)
     ap.add_argument("--left", default="actuated")
     ap.add_argument("--right", default="rl")
-    ap.add_argument("--model", default="runs/neighbour_s3/model.zip")  # median training seed
+    ap.add_argument("--model", default="runs/neighbour_s2/model.zip")  # median training seed
     ap.add_argument("--seed", type=int, default=10_000)
     ap.add_argument("--start", type=int, default=None, help="second to start showing (default: before the event)")
     ap.add_argument("--speed", type=int, default=5, choices=SPEEDS, help="simulated seconds per real second")

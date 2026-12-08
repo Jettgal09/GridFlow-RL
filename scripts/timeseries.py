@@ -27,7 +27,7 @@ COLOR = {"Fixed-time": "#9aa0a6", "Actuated": "#f2a541", "Max-pressure + shield"
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="runs/neighbour_s3/model.zip")  # median training seed
+    ap.add_argument("--model", default="runs/neighbour_s2/model.zip")  # median training seed
     ap.add_argument("--grid", type=int, default=3)
     ap.add_argument("--seed", type=int, default=10_002)
     ap.add_argument("--out", default="results/fig_timeseries.png")
