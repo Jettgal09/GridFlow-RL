@@ -6,7 +6,7 @@ Side-by-side demo: two traffic-light controllers on identical traffic.
   uv run python demo.py --grid 4 --scenario rush_hour     # a 4x4 grid the agent never trained on
   uv run python demo.py --gif docs/demo.gif --seconds 600 # headless recording
 
-Keys: SPACE pause, UP/DOWN speed, R restart, ESC quit.
+Keys (not shown on screen): SPACE pause, UP/DOWN speed, R restart, ESC quit.
 
 The demo starts a little before the scenario's main event (two minutes before
 the accident) and runs at 5x real time with smooth motion.
@@ -153,9 +153,8 @@ def main():
         text(f_text, f"{args.grid}x{args.grid} grid, scenario: {args.scenario.replace('_', ' ').replace('incident', 'accident')}, "
              f"same cars on both sides", GREY, PAD, 38)
         text(f_big, f"Time {fmt(t)}", INK, W - PAD, 12, "topright")
-        state = "paused" if paused else f"speed {speed}x"
-        text(f_text, f"{state}   |   Space: pause   Up/Down: speed   R: restart   Esc: quit", GREY,
-             W - PAD, 38, "topright")
+        if paused:
+            text(f_text, "Paused", GREY, W - PAD, 38, "topright")
         for a, b, label in events:
             if a <= t < b:
                 text(f_text, f"{label} ({fmt(a)} to {fmt(b)})", RED_TEXT, PAD, 60)
@@ -188,7 +187,6 @@ def main():
         if waits[0] > 0:
             d = (waits[0] - waits[1]) / waits[0] * 100
             lines.append(f"{sides[1]['title']} waits {abs(d):.0f}% {'less' if d >= 0 else 'more'} per car")
-        lines += ["", "R: replay    Esc: quit"]
         bw, bh = 520, 30 + 26 * len(lines)
         bx, by = (W - bw) // 2, TOP_H + (rh - bh) // 2
         pygame.draw.rect(screen, (250, 250, 248), (bx, by, bw, bh))
