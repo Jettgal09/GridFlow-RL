@@ -57,7 +57,7 @@ Full tables with confidence intervals: [`results/results.md`](results/results.md
    runs on any grid size. ([`gridflow/marl.py`](gridflow/marl.py))
 3. **A safety shield.** *If the chosen green cannot move a single car but the other
    direction can, switch.* One rule, applied at run time, no retraining. It cuts waiting
-   by 9–12 % on the unseen 4×4 and 6×6 grids by preventing congestion collapse, and it
+   by 8–11 % on the unseen 4×4 and 6×6 grids by preventing congestion collapse, and it
    also improves max-pressure (55.0 s → 48.3 s on average). ([`gridflow/controllers.py`](gridflow/controllers.py))
 
 ### Ablations
