@@ -15,6 +15,9 @@ import os
 import sys
 import time
 
+# One maths thread per process: the default reserves ~800 MB each on a 24-thread CPU.
+for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import torch
@@ -57,30 +60,40 @@ def main():
     ap.add_argument("--reward", choices=["queue", "pressure"], default="queue")
     ap.add_argument("--share", type=float, default=0.0,
                     help="weight of neighbours' mean queue in each junction's reward (cooperation)")
+    ap.add_argument("--stopline", action="store_true", help="add the 4 stop-line inputs")
+    ap.add_argument("--min_green", type=int, default=0, help="minimum green (s), enforced by the simulator")
+    ap.add_argument("--anneal", action="store_true", help="learning rate falls linearly to zero")
+    ap.add_argument("--demand", choices=["train", "train_heavy", "train_dyn"], default="train")
+    ap.add_argument("--name", default=None, help="output folder prefix (default: the variant)")
+    ap.add_argument("--bands", action="store_true", help="add 16 distance-band inputs (round three)")
+    ap.add_argument("--advice", action="store_true", help="add 2 inputs: what tuned actuated and max-pressure would do")
+    ap.add_argument("--net_arch", default="64,64", help="hidden layer sizes")
+    ap.add_argument("--n_steps", type=int, default=128, help="decisions per junction between updates")
     ap.add_argument("--grids", default="3x3,3x3,3x3,3x3,2x2,2x2,2x2,2x2",
                     help="training grids (rows x cols); 4x4 and 6x6 are kept for zero-shot testing")
     args = ap.parse_args()
 
     torch.set_num_threads(1)
-    out = os.path.join(args.out, f"{args.variant}_s{args.seed}")
+    out = os.path.join(args.out, f"{args.name or args.variant}_s{args.seed}")
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "config.json"), "w") as f:
         json.dump(vars(args), f, indent=2)
 
     grids = [tuple(int(x) for x in g.split("x")) for g in args.grids.split(",")]
     env = SharedPolicyVecEnv(grid_sizes=grids, downstream=(args.variant == "neighbour"), seed=args.seed,
-                             decision_interval=args.dt, reward=args.reward, share=args.share)
+                             decision_interval=args.dt, reward=args.reward, share=args.share,
+                             stopline=args.stopline, bands=args.bands, advice=args.advice, min_green=args.min_green, scenario=args.demand)
     model = PPO(
         "MlpPolicy", env,
-        n_steps=128,            # 128 decisions x 52 junctions = 6656 samples per update
-        batch_size=env.num_envs * 128 // 8,
+        n_steps=args.n_steps,            # 128 decisions x 52 junctions = 6656 samples per update
+        batch_size=env.num_envs * args.n_steps // 8,
         n_epochs=8,
-        learning_rate=3e-4,
+        learning_rate=(lambda left: 3e-4 * left) if args.anneal else 3e-4,
         gamma=args.gamma,       # 0.97 with 5 s decisions -> looks ~3 minutes ahead
         gae_lambda=0.95,
         ent_coef=0.01,
         clip_range=0.2,
-        policy_kwargs=dict(net_arch=[64, 64]),
+        policy_kwargs=dict(net_arch=[int(x) for x in args.net_arch.split(",")]),
         seed=args.seed,
         verbose=0,
         device="cpu",
@@ -88,7 +101,7 @@ def main():
     t0 = time.time()
     model.learn(total_timesteps=args.timesteps, callback=CurveLogger(os.path.join(out, "curve.csv")))
     model.save(os.path.join(out, "model"))
-    print(f"[{args.variant} s{args.seed}] done in {(time.time() - t0) / 60:.1f} min -> {out}")
+    print(f"[{args.name or args.variant} s{args.seed}] done in {(time.time() - t0) / 60:.1f} min -> {out}")
 
 
 if __name__ == "__main__":

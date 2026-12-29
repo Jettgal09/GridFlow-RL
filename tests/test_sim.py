@@ -124,3 +124,43 @@ def test_leaving_cars_drive_off_before_finishing():
     for _ in range(ex.length):
         net.step()
     assert net.completed == 1 and not ex.vid
+
+
+def test_minimum_green_binds_every_controller():
+    """No controller can end a green before min_green seconds."""
+    from gridflow.controllers import Actuated
+    net = Network(2, 2, S.make("uniform"), min_green=5)
+    net.reset(0)
+    ctrl = Actuated(0, 20, 2)
+    greens = []
+    for _ in range(900):
+        tip = list(net.tip)
+        ctrl.decide(net)
+        greens += [tip[i] for i in range(4) if net.trans[i] == net.transition]
+        net.step()
+    assert greens and min(greens) >= 5
+
+
+def test_stopline_features():
+    from gridflow.controllers import OBS_DIM, all_features
+    net = Network(2, 2, S.make("uniform"))
+    net.reset(0)
+    for _ in range(200):
+        net.step()
+    a, b = all_features(net), all_features(net, stopline=True)
+    assert b.shape == (4, OBS_DIM + 4) and (a == b[:, :OBS_DIM]).all() and 0 < b[:, OBS_DIM:].max() <= 1
+
+
+def test_actuated_advice_matches_actuated():
+    """The advice input says 'switch' exactly when the tuned actuated controller would switch."""
+    from gridflow.controllers import Actuated, actuated_would_switch
+    net = Network(3, 3, S.make("rush_hour"), min_green=5)
+    net.reset(3)
+    ctrl = Actuated(5, 25, 2)
+    for _ in range(1500):
+        said = [actuated_would_switch(net, i) for i in range(net.n_nodes)]
+        before = list(net.trans)
+        ctrl.decide(net)
+        did = [before[i] == 0 and net.trans[i] == net.transition for i in range(net.n_nodes)]
+        assert said == did
+        net.step()

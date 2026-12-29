@@ -35,12 +35,15 @@ PRESSURE_SCALE = 1.0
 class SharedPolicyVecEnv(VecEnv):
     def __init__(self, grid_sizes=((3, 3),) * 4 + ((2, 2),) * 4, episode_len=1800,
                  decision_interval=10, downstream=True, seed=0, scenario="train", reward="queue",
-                 share=0.0):
-        self.sims = [Network(r, c, S.make(scenario)) for r, c in grid_sizes]
+                 share=0.0, stopline=False, min_green=0, bands=False, advice=False):
+        self.sims = [Network(r, c, S.make(scenario), min_green=min_green) for r, c in grid_sizes]
         self.offsets = np.cumsum([0] + [s.n_nodes for s in self.sims])
         self.episode_len = episode_len
         self.dt = decision_interval
         self.downstream = downstream
+        self.stopline = stopline
+        self.bands = bands
+        self.advice = advice
         self.reward = reward
         self.share = share
         self.nbrs = [[sorted({n for n in sim.upstream[i] + sim.downstream[i] if n is not None})
@@ -49,7 +52,7 @@ class SharedPolicyVecEnv(VecEnv):
         self._actions = None
         self.ep_returns = np.zeros(self.offsets[-1])
         self.finished_episodes = []  # (sim index, metrics) for logging
-        obs_space = spaces.Box(0.0, 1.0, (OBS_DIM,), np.float32)
+        obs_space = spaces.Box(0.0, 1.0, (OBS_DIM + 4 * stopline + 16 * bands + 2 * advice,), np.float32)
         super().__init__(int(self.offsets[-1]), obs_space, spaces.Discrete(2))
 
     # -------------------------------------------------------------- helpers
@@ -58,7 +61,7 @@ class SharedPolicyVecEnv(VecEnv):
         return self._seed_counter
 
     def _obs(self, k):
-        return all_features(self.sims[k], self.downstream)
+        return all_features(self.sims[k], self.downstream, self.stopline, self.bands, self.advice)
 
     # ------------------------------------------------------------ VecEnv API
     def reset(self):
@@ -90,7 +93,7 @@ class SharedPolicyVecEnv(VecEnv):
             if self.share > 0:
                 nb = np.array([q[js].mean() if js else 0.0 for js in self.nbrs[k]])
                 q = q + self.share * nb
-            r = -(q / self.dt)
+            r = -(q / self.dt) * (self.dt / 5.0)  # per-second cost is the same at any decision interval
             done = sim.t >= self.episode_len
             obs = self._obs(k)
             infos = [{} for _ in range(sim.n_nodes)]

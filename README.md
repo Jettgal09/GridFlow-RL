@@ -9,7 +9,7 @@
 
 ![Side-by-side simulation: actuated control (left) and the RL agent (right) with identical traffic and an accident on a central road](docs/demo_incident.gif)
 
-*Same cars, same routes, same accident. Left: classical vehicle-actuated control. Right: the RL agent. This clip was recorded with an earlier version of the agent, and the accident road keeps about 2/3 of its capacity, not the 1/3 shown on screen.*
+*Same cars, same routes, same accident. Left: classical vehicle-actuated control. Right: the RL agent, using the median of the five trained agents. The accident road keeps 2/3 of its capacity.*
 
 ---
 
@@ -60,13 +60,11 @@ Full tables with confidence intervals: [main test](results_final/main_test.md) a
 
 ## Run it
 
-The code and trained agents in this repository are the first version (24 inputs), so they do not reproduce the final tables above. The final version will be added here.
-
 Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```powershell
 uv sync                                                   # install
-uv run python -m pytest                                   # 9 simulator tests
+uv run python -m pytest                                   # 12 tests
 uv run python demo.py                                     # live side-by-side demo (3x3, crash scenario)
 uv run python demo.py --grid 4 --scenario incident        # zero-shot on a 4x4 grid
 uv run python demo.py --left max_pressure --scenario surge
@@ -77,13 +75,17 @@ motion; the average wait per car for each side is shown under it, and a summary 
 the simulated hour ends. Keys: `SPACE` pause, `↑/↓` speed, `R` restart, `ESC` quit. Scenarios: `light`,
 `uniform`, `arterial`, `rush_hour`, `surge`, `incident`.
 
-Reproduce the first version (about 25 minutes on a 24-thread laptop CPU, no GPU):
+The trained agents and raw results are included. To rebuild everything (no GPU needed; training all ten
+agents in parallel takes about half an hour on a 24-thread laptop, the main test about 20 minutes):
 
 ```powershell
-foreach ($v in "neighbour","local") { foreach ($s in 0..4) { uv run python scripts/train.py --variant $v --seed $s } }
-uv run python scripts/evaluate.py      # -> results/eval.csv
-uv run python scripts/analyze.py       # -> results/results.md + figures
-uv run python scripts/timeseries.py    # -> results/fig_timeseries.png
+$env:OPENBLAS_NUM_THREADS = 1                             # keeps memory use low
+uv run python scripts/tune_v2.py                          # tune the classical controllers
+foreach ($v in "neighbour","local") { foreach ($s in 1..5) { uv run python scripts/train.py --variant $v --seed $s --dt 2 --gamma 0.988 --stopline --min_green 5 --n_steps 256 --timesteps 10000000 --out runs_v2 } }
+uv run python scripts/evaluate_v2.py                      # main test   -> results_v2/eval.csv
+uv run python scripts/analyze_v2.py                       #             -> results_v2/results.md
+uv run python scripts/evaluate_v3.py                      # second test -> results_v3/eval.csv
+uv run python scripts/analyze_v3.py                       #             -> results_v3/results.md
 ```
 
 ## Repository layout
@@ -96,11 +98,13 @@ gridflow/
   marl.py         multi-agent vectorised env for Stable-Baselines3 (one slot per junction)
   policy_io.py    load trained policies
   render.py       Pygame renderer
-scripts/          train, evaluate, analyze, timeseries
-runs/             10 first-version agents (config, learning curve, weights)
-results_final/    final results: main test and second test
-results/          first evaluation (superseded)
-docs/             study guide, report, demo media
+scripts/          train, tune, evaluate, analyze
+runs_v2/          the 10 final agents (config, learning curve, weights)
+results_final/    final result tables: main test and second test
+results_v2/       raw data: baseline tuning and the main test
+results_v3/       raw data: the second test, and a log of ideas that did not help
+runs/, results/   first version (superseded)
+docs/             study guide, demo media, charts
 demo.py           live side-by-side comparison
 ```
 
@@ -109,7 +113,7 @@ demo.py           live side-by-side comparison
 This project replaces an earlier course project's simulator after an audit found it
 could not support valid conclusions (no spillback, overlapping spawns, demand above
 capacity at any timing, a mislabelled waiting metric, and unseeded randomness). See
-[`docs/LEARN.md`](docs/LEARN.md) for a from-zero explanation of every concept used here (its numbers are from the first version).
+[`docs/LEARN.md`](docs/LEARN.md) for a from-zero explanation of every concept used here.
 
 **Simplifications:** single free speed, protected left turns, two-phase signals,
 synthetic demand, no pedestrians. Natural next steps: SUMO with real maps and detector

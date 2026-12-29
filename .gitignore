@@ -10,3 +10,15 @@ _*.py
 runs_pilot*/
 runs_pilot*.err
 runs_*.err
+runs_v2_pilot*/
+runs_v2_*.err
+train_v2*.err
+results_v2/*.partial
+results_v2/smoke.csv
+runs_v3_pilot*/
+runs_v3_*.err
+train_v3*.err
+results_v3/*.partial
+results_v3/smoke.csv
+results_v2/results.md
+results_v3/results.md

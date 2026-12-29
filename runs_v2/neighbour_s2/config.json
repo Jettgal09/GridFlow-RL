@@ -1,0 +1,16 @@
+{
+  "seed": 2,
+  "variant": "neighbour",
+  "timesteps": 10000000,
+  "out": "runs_v2",
+  "dt": 2,
+  "gamma": 0.988,
+  "reward": "queue",
+  "share": 0.0,
+  "stopline": true,
+  "min_green": 5,
+  "anneal": false,
+  "demand": "train",
+  "n_steps": 256,
+  "grids": "3x3,3x3,3x3,3x3,2x2,2x2,2x2,2x2"
+}

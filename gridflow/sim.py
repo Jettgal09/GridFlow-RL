@@ -97,13 +97,15 @@ class Lane:
 
 class Network:
     def __init__(self, rows: int, cols: int, scenario, seed: int = 0,
-                 lane_len: int = 25, transition: int = 3, junction_cells: int = 4, exit_cells: int = 3):
+                 lane_len: int = 25, transition: int = 3, junction_cells: int = 4, exit_cells: int = 3,
+                 min_green: int = 0):
         self.rows, self.cols = rows, cols
         self.n_nodes = rows * cols
         self.L = lane_len                    # cells of road between two junctions
         self.K = junction_cells              # cells needed to cross a junction
         self.lane_cells = lane_len + junction_cells  # total cells of an approach lane
         self.transition = transition
+        self.min_green = min_green           # a green younger than this (s) cannot be ended, by any controller
         self.scenario = scenario
 
         # lanes[node][h][turn] -> Lane ; flat list in self.lanes
@@ -196,8 +198,8 @@ class Network:
 
     # ------------------------------------------------------------- signals
     def set_phase(self, node: int, p: int):
-        """Request phase p at a node. Starts a transition if it differs."""
-        if self.trans[node] == 0 and p != self.phase[node]:
+        """Request phase p at a node. Starts a transition if it differs and the minimum green has passed."""
+        if self.trans[node] == 0 and p != self.phase[node] and self.tip[node] >= self.min_green:
             self.trans[node] = self.transition
             self.next_phase[node] = p
             self.switches += 1

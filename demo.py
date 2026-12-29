@@ -39,6 +39,8 @@ from gridflow.controllers import Actuated, FixedTime, MaxPressure
 from gridflow.render import DIR_COLOURS, DIR_NAMES, Renderer
 from gridflow.sim import Network
 
+MIN_GREEN = 5  # seconds, for both sides, as in the tests
+
 BG = (232, 232, 228)
 INK = (25, 25, 25)
 GREY = (95, 95, 95)
@@ -53,9 +55,9 @@ def build(name, model_path):
     if name == "fixed_time":
         return FixedTime(15), "Fixed-time control"
     if name == "actuated":
-        return Actuated(5, 40, 4), "Actuated control"
+        return Actuated(5, 25, 2), "Actuated control"
     if name == "max_pressure":
-        return MaxPressure(20, use_shield=True), "Max-pressure control"
+        return MaxPressure(22, use_shield=True), "Max-pressure control"
     from gridflow.policy_io import load_controller
     return load_controller(model_path, use_shield=True), "RL agent"
 
@@ -82,8 +84,8 @@ def main():
     ap.add_argument("--scenario", default="incident", choices=S.EVAL_SCENARIOS)
     ap.add_argument("--left", default="actuated")
     ap.add_argument("--right", default="rl")
-    ap.add_argument("--model", default="runs/neighbour_s2/model.zip")  # median training seed
-    ap.add_argument("--seed", type=int, default=10_000)
+    ap.add_argument("--model", default="runs_v2/neighbour_s5/model.zip")  # median training seed
+    ap.add_argument("--seed", type=int, default=50_000)  # first seed of the main test
     ap.add_argument("--start", type=int, default=None, help="second to start showing (default: before the event)")
     ap.add_argument("--speed", type=int, default=5, choices=SPEEDS, help="simulated seconds per real second")
     ap.add_argument("--gif", default=None)
@@ -112,7 +114,7 @@ def main():
     def make_sides():
         out = []
         for name in (args.left, args.right):
-            net = Network(args.grid, args.grid, S.make(args.scenario), seed=args.seed)
+            net = Network(args.grid, args.grid, S.make(args.scenario), seed=args.seed, min_green=MIN_GREEN)
             ctrl, title = build(name, args.model)
             ctrl.reset(net)
             out.append({"net": net, "ctrl": ctrl, "title": title,

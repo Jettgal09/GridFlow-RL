@@ -120,7 +120,7 @@ class Incident(Scenario):
         super().__init__(turn_probs=base.turn_probs)
         self.base, self.t_start, self.t_end, self.k = base, t_start, t_end, k
         self.name = "incident"
-        self.events = ((t_start, t_end, "Accident: a central road is down to 1/3 capacity"),)
+        self.events = ((t_start, t_end, "Accident: one road keeps 2/3 of its capacity"),)
 
     def bind(self, net):
         super().bind(net)
@@ -171,9 +171,10 @@ class RandomTraining(Scenario):
 
     name = "random_train"
 
-    def __init__(self, **kw):
+    def __init__(self, heavy=False, **kw):
         super().__init__(**kw)
         self._r = None
+        self.heavy = heavy  # wider range of steady demand, still constant within an episode
 
     def bind(self, net):
         super().bind(net)
@@ -184,16 +185,79 @@ class RandomTraining(Scenario):
             return
         n = len(self.meta)
         if rng.random() < 0.5:
-            self._r = np.full(n, rng.uniform(0.05, 0.36))
+            self._r = np.full(n, rng.uniform(0.05, 0.42 if self.heavy else 0.36))
         else:
             main_axis = int(rng.integers(2))
-            main, side = rng.uniform(0.20, 0.46), rng.uniform(0.03, 0.16)
+            main, side = rng.uniform(0.20, 0.58 if self.heavy else 0.46), rng.uniform(0.03, 0.16)
             self._r = np.where(self.heading % 2 == main_axis, main, side)
         # small per-entry jitter so no two entries are identical
         self._r = np.clip(self._r * rng.uniform(0.8, 1.2, n), 0.0, 0.9)
 
     def rates(self, t):
         return self._r
+
+
+class RandomDynamic(RandomTraining):
+    """
+    Round-three training demand: demand that CHANGES within an episode.
+
+    Each episode starts from a steady pattern drawn as in RandomTraining, then
+    independently may get
+      * a ramp (probability 0.45): a trapezoid rise and fall at a random time,
+        random height (x1.3 to x2.5 of the base) and a random pair of favoured
+        headings (the others get 50-90% of the boost);
+      * a pulse (probability 0.45): for a random 5-17 minutes, entries of one
+        random heading (or a random part of them) get a random high rate 0.35-0.70.
+    Times are drawn relative to the episode length `horizon` (1800 s in training).
+    The named test scenarios (rush hour 10->38%, N/E bias; surge 0.60 from the
+    west at 20-35 min) are not reproduced; demand of that kind is only covered
+    by the random draws.
+    """
+
+    name = "random_dynamic"
+
+    def __init__(self, horizon=1800, **kw):
+        super().__init__(**kw)
+        self.horizon = horizon
+        self.ramp = self.pulse = None
+
+    def on_reset(self, seed):
+        super().on_reset(seed)
+        if self.net is None:
+            return
+        rng = np.random.default_rng(seed + 104_729)
+        T, n = self.horizon, len(self.meta)
+        self.ramp = self.pulse = None
+        if rng.random() < 0.45:
+            t0 = rng.uniform(0, 0.5 * T)
+            up, hold, down = rng.uniform(0.1, 0.35, 3) * T
+            fav = rng.choice(4, 2, replace=False)
+            bias = np.where(np.isin(self.heading, fav), 1.0, rng.uniform(0.5, 0.9))
+            self.ramp = (t0, t0 + up, t0 + up + hold, t0 + up + hold + down, rng.uniform(0.3, 1.5), bias)
+        if rng.random() < 0.45:
+            h = int(rng.integers(4))
+            mask = self.heading == h
+            if rng.random() < 0.5:                       # only a contiguous part of that side
+                idx = np.flatnonzero(mask)
+                k = int(rng.integers(1, len(idx) + 1))
+                s = int(rng.integers(0, len(idx) - k + 1))
+                mask = np.zeros(n, bool); mask[idx[s:s + k]] = True
+            dur = rng.uniform(300, 1000)
+            t0 = rng.uniform(0, max(1.0, T - 0.5 * dur))
+            self.pulse = (t0, t0 + dur, mask, rng.uniform(0.35, 0.70))
+
+    def rates(self, t):
+        r = self._r
+        if self.ramp is not None:
+            a, b, c, d, gain, bias = self.ramp
+            f = 0.0 if t < a or t >= d else (t - a) / (b - a) if t < b else 1.0 if t < c else (d - t) / (d - c)
+            if f > 0:
+                r = r * (1.0 + gain * f * bias)
+        if self.pulse is not None:
+            a, b, mask, rate = self.pulse
+            if a <= t < b:
+                r = np.where(mask, np.maximum(r, rate), r)
+        return np.minimum(r, 0.9)
 
 
 def make(name: str, **kw) -> Scenario:
@@ -206,6 +270,8 @@ def make(name: str, **kw) -> Scenario:
         "incident": lambda: Incident(),
         "surge": lambda: Surge(),
         "train": lambda: RandomTraining(),
+        "train_heavy": lambda: RandomTraining(heavy=True),
+        "train_dyn": lambda: RandomDynamic(),
     }
     sc = table[name]()
     sc.name = name
