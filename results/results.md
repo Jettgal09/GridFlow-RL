@@ -1,3 +1,5 @@
+> **First version.** The results on this page were replaced after the baselines were tuned properly. See the [final results](../results_final/main_test.md).
+
 # Results — wait_per_vehicle_s (mean ± 95% CI over 10 test seeds; RL averaged over training seeds)
 
 

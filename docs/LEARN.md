@@ -1,3 +1,5 @@
+> **First version.** The results on this page were replaced after the baselines were tuned properly. See the [final results](../results_final/main_test.md).
+
 # Learn this project from zero
 
 This is a study guide for the person presenting the project. No prior knowledge is

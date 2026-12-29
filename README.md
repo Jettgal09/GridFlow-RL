@@ -1,99 +1,66 @@
 # GridFlow-RL
 
-**One small neural network that runs every traffic light in a city grid — trained on
-2×2 and 3×3 grids, deployed without retraining on 4×4 and 6×6 — with a one-line
-safety shield that prevents congestion collapse.**
+**One small neural network that runs every traffic light in a city grid. Trained only on 2×2 and 3×3 grids, it runs unchanged on grids up to 6×6, with four times as many junctions as it ever trained on.**
 
-![Side-by-side simulation: actuated control (left) vs the RL agent (right), identical traffic, an accident partly blocking a central road](docs/demo_incident.gif)
+- **5–6% less waiting than a well-tuned actuated controller**, confirmed on two separate test sets
+- **53% less waiting than fixed-time signals**
+- **10–13% less waiting around accidents**, at every grid size, against the best classical controller for each test
+- **One policy, about 6,000 parameters**, shared by every junction and evaluated over 9,600 simulated test episodes alongside the classical controllers
 
-*Same cars, same routes, same accident. Left: classical vehicle-actuated control. Right: the RL
-agent. Cars are coloured by the direction they entered the city (northbound pink, eastbound orange,
-southbound blue, westbound green); the coloured bar where each road meets a junction is its signal.
-Cars take about 4 s to cross a junction and are not drawn while inside it.*
+![Side-by-side simulation: actuated control (left) and the RL agent (right) with identical traffic and an accident on a central road](docs/demo_incident.gif)
 
----
-
-## Results at a glance
-
-Evaluated on **4 grid sizes × 6 traffic scenarios × 10 held-out test seeds**, every controller
-facing *identical* traffic (paired comparison). Metric: average seconds each car spends
-stopped, counting cars stuck waiting to enter the city.
-
-| Controller | Mean wait per car | vs best controller in each situation (1.00 = best) | Worst situation |
-|---|---|---|---|
-| **GridFlow-RL (ours)** | **37.5 s** | **1.02** | 1.17× |
-| Vehicle-actuated | 46.7 s | 1.31 | 1.59× |
-| Max-pressure + shield | 48.3 s | 1.35 | 2.11× |
-| Max-pressure | 55.0 s | 1.46 | 3.22× |
-| Fixed-time | 69.1 s | 2.12 | 10.1× |
-
-- **20–46 % less waiting** than every classical controller on average.
-- **Best in 15 of 24** (grid, scenario) cells against the *best classical controller picked
-  after the fact per cell*; worse in 6, no clear difference in 3 (bootstrap 95 % CIs).
-- **Works on grids it never saw**: on 4×4 and 6×6 it stays the lowest-wait controller overall.
-- **Honest limits**: a tuned fixed timer is slightly better (1–3 s) under perfectly even
-  traffic, and on the largest grid (6×6) the main-road, rush-hour and surge tests are won by
-  max-pressure, fixed-time and actuated control respectively.
-
-<p align="center">
-<img src="results/fig_grid_sizes.png" width="49%"> <img src="results/fig_timeseries.png" width="49%">
-</p>
-
-Full tables with confidence intervals: [`results/results.md`](results/results.md).
+*Same cars, same routes, same accident. Left: classical vehicle-actuated control. Right: the RL agent. This clip was recorded with an earlier version of the agent, and the accident road keeps about 2/3 of its capacity, not the 1/3 shown on screen.*
 
 ---
 
-## What is new here
+## Results
 
-1. **A simulator that cannot be gamed.** A cell-based microscopic model with three-lane
-   approaches, 1800 veh/h saturation flow, real spillback and gridlock, and entry queues
-   whose waiting counts — so a controller cannot "win" by refusing to let cars in.
-   Arrivals and routes are fixed by the seed, independent of the controller, so every
-   comparison is paired. ([`gridflow/sim.py`](gridflow/sim.py), tests in [`tests/`](tests))
-2. **One shared policy for any grid.** Each junction is an agent; all agents share one
-   64×64 network (parameter sharing) trained with PPO. Its 24 inputs describe only the
-   junction and its immediate surroundings — queues, cars about to arrive, lanes blocked
-   by full roads downstream, how full the neighbours' roads are — so the same network
-   runs on any grid size. ([`gridflow/marl.py`](gridflow/marl.py))
-3. **A safety shield.** *If the chosen green cannot move a single car but the other
-   direction can, switch.* One rule, applied at run time, no retraining. It cuts waiting
-   by 8–11 % on the unseen 4×4 and 6×6 grids by preventing congestion collapse, and it
-   also improves max-pressure (55.0 s → 48.3 s on average). ([`gridflow/controllers.py`](gridflow/controllers.py))
+Four grid sizes × six traffic scenarios × ten test seeds, run twice on separate sets of traffic. Every controller faces identical cars. The metric is the average time each car spends stopped, including cars still waiting to enter the city.
 
-### Ablations
+| Controller | Main test | Second test |
+|---|---|---|
+| **GridFlow-RL** | **33.6 s** | **33.1 s** |
+| Vehicle-actuated (tuned) | 35.5 s | 35.4 s |
+| Max-pressure + our shield | 47.4 s | 46.9 s |
+| Max-pressure | 54.0 s | 55.0 s |
+| Fixed-time | 71.8 s | 70.8 s |
 
-| Grid | Full method | Without shield | Without neighbour view |
-|---|---|---|---|
-| 2×2 | 19.5 s | +0 % | +2 % |
-| 3×3 | 28.9 s | +1 % | +1 % |
-| 4×4 *(unseen)* | 38.4 s | **+9 %** | −1 % |
-| 6×6 *(unseen)* | 63.1 s | **+12 %** | **−9 %** |
+![Mean wait by grid size for each controller](docs/results_by_grid.png)
 
-The shield matters most exactly where it should: on unseen, larger networks. The explicit
-neighbour view does **not** help: on the training sizes it is worth 1–2 %, and on the
-largest unseen grid the agent *without* it waits 9 % less. The agent's own "blocked lane"
-inputs already carry most of the downstream information, and the extra inputs appear to
-tie the policy more closely to the grid sizes it trained on. The neighbour-aware agent was
-fixed as the main method before the test results were seen, so it stays the headline; the
-ablation is reported as found.
+**Highlights, against the best classical controller for each test**
+
+- **Sudden surges:** 9–17% less waiting on grids up to 4×4
+- **Accidents:** 10–13% less at every grid size
+- **Steady, even traffic:** 7–13% less at every grid size
+- **Unseen 4×4 grid:** 8% less waiting than tuned actuated control on average
+- **Overall:** better in 15 of 24 tests, worse in 7, unclear in 2. The second test set gave 16, 6 and 2.
+
+![Difference from the best classical controller in each test](docs/results_by_test.png)
+
+**Where it loses:** light traffic (about 4% more waiting), rush hour on the small 2×2 and 3×3 grids, and the surge on the 6×6 grid (90.6 s against 69.7 s). On the 6×6 grid as a whole it ties with actuated control.
+
+Full tables with confidence intervals: [main test](results_final/main_test.md) and [second test](results_final/second_test.md).
 
 ---
 
-## How the evaluation stays honest
+## How it works
 
-- **Held-out everything**: training uses only random steady demand on 2×2 and 3×3.
-  Rush hour, surge and incident scenarios, 4×4 and 6×6 grids, and test seeds 10000+ are
-  never seen in training.
-- **Strong, tuned baselines**: fixed-time, vehicle-actuated and max-pressure (Varaiya
-  2013), each tuned on separate seeds; max-pressure is also given our shield.
-- **5 training seeds**, all reported; the **final** model of each run (no best-checkpoint
-  picking); demos use the **median** seed, not the best.
-- **Design search documented**: the commit history shows the first agent losing to the
-  baselines, the diagnosis, and every change after it.
+1. **A realistic simulator, built from scratch.** Three-lane approaches, queues that spill back and block the junction behind them, real gridlock, and entry queues whose waiting counts, so a controller can't win by keeping cars out. ([`gridflow/sim.py`](gridflow/sim.py))
+2. **One shared policy for any grid.** Every junction uses the same 64×64 network, trained with PPO. Its 28 inputs describe only the junction and its surroundings, so the same network fits any grid size.
+3. **A one-rule safety shield.** *If the chosen green cannot move a single car but the other direction can, switch.* Removing it raises waiting by 16% overall and by **25%** on the unseen 6×6 grid. In the 4×4 surge, it cuts the average wait from 87.2 s to 49.2 s.
+
+## How the testing stays fair
+
+- **Strong baselines.** The classical controllers were tuned over 160 settings on separate traffic, and every controller obeys the same minimum green time.
+- **Frozen design.** The design was fixed before the test traffic was used, then tested again on a second, untouched set.
+- **Every run counts.** Results average five separately trained agents, not the best one.
+- **A corrected baseline.** My first evaluation showed a larger gain, but the actuated controller was under-tuned. I tuned it properly and repeated the whole study. These are the corrected results.
 
 ---
 
 ## Run it
+
+The code and trained agents in this repository are the first version (24 inputs), so they do not reproduce the final tables above. The final version will be added here.
 
 Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
@@ -110,7 +77,7 @@ motion; the average wait per car for each side is shown under it, and a summary 
 the simulated hour ends. Keys: `SPACE` pause, `↑/↓` speed, `R` restart, `ESC` quit. Scenarios: `light`,
 `uniform`, `arterial`, `rush_hour`, `surge`, `incident`.
 
-Reproduce everything (≈ 25 min on a 24-thread laptop CPU, no GPU):
+Reproduce the first version (about 25 minutes on a 24-thread laptop CPU, no GPU):
 
 ```powershell
 foreach ($v in "neighbour","local") { foreach ($s in 0..4) { uv run python scripts/train.py --variant $v --seed $s } }
@@ -130,8 +97,9 @@ gridflow/
   policy_io.py    load trained policies
   render.py       Pygame renderer
 scripts/          train, evaluate, analyze, timeseries
-runs/             the 10 trained agents (config, learning curve, weights)
-results/          raw evaluation data, tables, figures
+runs/             10 first-version agents (config, learning curve, weights)
+results_final/    final results: main test and second test
+results/          first evaluation (superseded)
 docs/             study guide, report, demo media
 demo.py           live side-by-side comparison
 ```
@@ -141,7 +109,7 @@ demo.py           live side-by-side comparison
 This project replaces an earlier course project's simulator after an audit found it
 could not support valid conclusions (no spillback, overlapping spawns, demand above
 capacity at any timing, a mislabelled waiting metric, and unseeded randomness). See
-[`docs/LEARN.md`](docs/LEARN.md) for a from-zero explanation of every concept used here.
+[`docs/LEARN.md`](docs/LEARN.md) for a from-zero explanation of every concept used here (its numbers are from the first version).
 
 **Simplifications:** single free speed, protected left turns, two-phase signals,
 synthetic demand, no pedestrians. Natural next steps: SUMO with real maps and detector
